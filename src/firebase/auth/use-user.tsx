@@ -1,21 +1,21 @@
 
-// src/firebase/auth/use-user.ts
-"use client";
+'use client';
 /**
-Authentication + profile hook for Chiari Connects.
+ * @fileoverview Authentication and profile hook for Chiari Connects.
+ * 
+ * Responsibilities:
+ * - Expose Firebase Auth user and loading/error states.
+ * - Read and expose admin/moderator custom claims from the ID token.
+ * - Provide a structured `UserProfile` object from Firestore.
+ * - Manage and enforce routing rules for authentication and user onboarding.
+ */
 
+import { useEffect, useMemo, useState } from 'react';
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { useRouter, usePathname } from 'next/navigation';
+import { doc } from 'firebase/firestore';
 
-Responsibilities:
-Expose Firebase Auth user + loading/error state.
-Read admin/moderator custom claims.
-Provide a simple UserProfile shape (currently mock, but isolated behind this hook).
-Handle basic routing rules for auth and onboarding.
-*/
-import { useEffect, useMemo, useState } from "react";
-import { useAuthState } from "react-firebase-hooks/auth";
-import { useRouter, usePathname } from "next/navigation";
-import { initializeFirebase, useDoc, useMemoFirebase } from "@/firebase";
-import { doc } from "firebase/firestore";
+import { initializeFirebase, useDoc, useMemoFirebase } from '@/firebase';
 
 export interface UserProfile {
   id: string;
@@ -35,6 +35,7 @@ export interface UserProfile {
     moderator?: boolean;
   };
 }
+
 export interface UserAuthState {
   user: any | null;
   isUserLoading: boolean;
@@ -45,9 +46,8 @@ export interface UserAuthState {
   hasCompletedOnboarding: boolean;
 }
 
-// Use the shared auth instance from the initialized app.
 const { auth, firestore } = initializeFirebase();
-const PUBLIC_PATHS = ["/auth"];
+const PUBLIC_PATHS = ['/auth'];
 
 export function useUser(): UserAuthState {
   const [user, isAuthLoading, userError] = useAuthState(auth);
@@ -60,11 +60,11 @@ export function useUser(): UserAuthState {
 
   const userProfileRef = useMemoFirebase(() => {
     if (!user) return null;
-    return doc(firestore, "users", user.uid);
+    return doc(firestore, 'users', user.uid);
   }, [user]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-
+  
   useEffect(() => {
     if (!user) {
       setClaimsLoading(false);
@@ -72,54 +72,60 @@ export function useUser(): UserAuthState {
       setIsModerator(false);
       return;
     }
+    
+    // This effect specifically handles loading custom claims from the user's ID token.
     setClaimsLoading(true);
-    user.getIdTokenResult(true).then((idTokenResult) => { // Force refresh of token
-      setIsAdmin(!!idTokenResult.claims.admin);
-      setIsModerator(!!idTokenResult.claims.moderator);
-      setClaimsLoading(false);
-    });
+    user.getIdTokenResult(true) // Force refresh of the token to get the latest claims.
+      .then((idTokenResult) => {
+        setIsAdmin(!!idTokenResult.claims.admin);
+        setIsModerator(!!idTokenResult.claims.moderator);
+      })
+      .catch((error) => {
+        console.error("Error fetching user claims:", error);
+        setIsAdmin(false);
+        setIsModerator(false);
+      })
+      .finally(() => {
+        setClaimsLoading(false);
+      });
   }, [user]);
 
   const hasCompletedOnboarding = !!userProfile?.hasCompletedOnboarding;
-  const isUserLoading = isAuthLoading || isProfileLoading || (user && isClaimsLoading);
+  
+  // The definitive loading state. The user is only considered "loaded" when we have both
+  // their auth state, their profile data, and their custom claims.
+  const isUserLoading = isAuthLoading || (user && isProfileLoading) || (user && isClaimsLoading);
 
   useEffect(() => {
-    // Wait until all loading states are resolved before applying routing rules.
+    // Wait until all loading is complete before enforcing any routing rules.
     if (isUserLoading) {
       return;
     }
-  
+
     const isPublicPath = PUBLIC_PATHS.some(path => pathname.startsWith(path));
     const isOnboardingPath = pathname.startsWith('/onboarding');
-  
-    // Rule 1: If the user is not authenticated, they should only be on public pages.
-    // If they are not, redirect them to the authentication page.
+
+    // If no user is logged in, they must be on a public path. If not, redirect to auth.
     if (!user && !isPublicPath) {
-      router.push("/auth");
+      router.push('/auth');
       return;
     }
-  
-    // Rule 2: If the user is authenticated, handle onboarding and public page redirects.
+
     if (user) {
-      // The user object exists, but we need to ensure the profile is loaded before checking onboarding status.
-      // `isProfileLoading` will be false at this point because of the initial `isUserLoading` check.
-      
-      // If user has NOT completed onboarding and is not already on the onboarding page, redirect them there.
+      // If the user has not completed onboarding, they must be on the onboarding page.
       if (!hasCompletedOnboarding && !isOnboardingPath) {
-        router.push("/onboarding");
+        router.push('/onboarding');
         return;
       }
-  
-      // If user HAS completed onboarding but is on a public page (like /auth) or the onboarding page,
-      // redirect them to the main application dashboard.
+      
+      // If the user has completed onboarding but is on a public path (like /auth) or the onboarding page,
+      // redirect them to the main dashboard.
       if (hasCompletedOnboarding && (isPublicPath || isOnboardingPath)) {
-        router.push("/");
+        router.push('/');
         return;
       }
     }
-  
   }, [user, isUserLoading, hasCompletedOnboarding, pathname, router]);
-  
 
   return useMemo(
     () => ({
@@ -134,5 +140,3 @@ export function useUser(): UserAuthState {
     [user, isUserLoading, userError, isAdmin, isModerator, userProfile, hasCompletedOnboarding]
   );
 }
-
-    
