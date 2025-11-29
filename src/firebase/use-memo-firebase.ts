@@ -28,6 +28,7 @@ export function useMemoFirebase<T>(
   factory: () => T,
   deps: DependencyList
 ): T {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const memoized = useMemo(factory, deps);
   
   // If the created object is not null/undefined, tag it.

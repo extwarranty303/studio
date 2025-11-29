@@ -91,9 +91,11 @@ export function useUser(): UserAuthState {
 
   const hasCompletedOnboarding = !!userProfile?.hasCompletedOnboarding;
   
+  // The user is considered "loading" if any of the critical async operations are in progress.
   const isUserLoading = isAuthLoading || (user && isProfileLoading) || (user && isClaimsLoading);
 
   useEffect(() => {
+    // Do not perform any redirects while data is still loading.
     if (isUserLoading) {
       return;
     }
@@ -101,17 +103,21 @@ export function useUser(): UserAuthState {
     const isPublicPath = PUBLIC_PATHS.some(path => pathname.startsWith(path));
     const isOnboardingPath = pathname.startsWith('/onboarding');
 
+    // If no user is logged in, and we are on a protected page, redirect to auth.
     if (!user && !isPublicPath) {
       router.push('/auth');
       return;
     }
-
+    
+    // If a user is logged in, enforce onboarding and other routing rules.
     if (user) {
+      // If user hasn't completed onboarding, and they are not on the onboarding page, force them there.
       if (!hasCompletedOnboarding && !isOnboardingPath) {
         router.push('/onboarding');
         return;
       }
       
+      // If user HAS completed onboarding but is trying to access auth or onboarding pages, redirect them to home.
       if (hasCompletedOnboarding && (isPublicPath || isOnboardingPath)) {
         router.push('/');
         return;
@@ -119,6 +125,7 @@ export function useUser(): UserAuthState {
     }
   }, [user, isUserLoading, hasCompletedOnboarding, pathname, router]);
 
+  // Memoize the final return object to prevent unnecessary re-renders in consuming components.
   return useMemo(
     () => ({
       user,

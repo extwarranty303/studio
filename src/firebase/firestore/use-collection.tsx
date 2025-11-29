@@ -53,6 +53,7 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
+    // If the query isn't ready yet, set loading to false and wait.
     if (!memoizedTargetRefOrQuery) {
       setIsLoading(false); 
       setData(null);
@@ -60,14 +61,17 @@ export function useCollection<T = any>(
       return;
     }
     
+    // Check for invalid path before attempting to subscribe.
     const path = (memoizedTargetRefOrQuery as any).path;
     if (path && path.includes('undefined')) {
       setIsLoading(false);
       setData(null);
+      // Set an error to inform the developer of the invalid query path.
       setError(new Error(`Invalid query: path contains undefined segment (${path})`));
       return;
     }
 
+    // A valid query is provided, so set loading state and clear previous errors.
     setIsLoading(true);
     setError(null);
 
@@ -83,6 +87,7 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       async (err: FirestoreError) => {
+        // Determine path for error message, handling collection group queries.
         const isCollectionGroupQuery = !!(memoizedTargetRefOrQuery as any)._query?.collectionId;
         const pathForError = isCollectionGroupQuery
           ? `Collection Group: ${(memoizedTargetRefOrQuery as any)._query.collectionId}`
@@ -97,13 +102,16 @@ export function useCollection<T = any>(
         setData(null);
         setIsLoading(false);
 
+        // Emit the structured error for centralized handling.
         errorEmitter.emit('permission-error', contextualError);
       },
     );
 
+    // Cleanup function to unsubscribe from the listener on component unmount.
     return () => unsubscribe();
   }, [memoizedTargetRefOrQuery]);
 
+  // Developer guardrail: Enforce use of useMemoFirebase to prevent bugs.
   if (memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     const isStandardQuery = !!(memoizedTargetRefOrQuery as any).path;
     if (isStandardQuery) {
@@ -111,6 +119,7 @@ export function useCollection<T = any>(
         `The query for path "${(memoizedTargetRefOrQuery as any).path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
       );
     } else {
+      // For complex queries without a simple path, warn the developer.
       console.warn(
         'A query was passed to useCollection without being wrapped in useMemoFirebase. This can lead to infinite render loops. Query:',
         memoizedTargetRefOrQuery
