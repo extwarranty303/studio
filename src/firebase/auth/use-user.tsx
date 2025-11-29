@@ -64,7 +64,8 @@ export function useUser(): UserAuthState {
         setIsAdmin(!!idTokenResult.claims.admin);
         setIsModerator(!!idTokenResult.claims.moderator);
       });
-    } else {
+    } else if (!isFirebaseUserLoading) {
+      // If there's no user and we're not loading, then there are no roles.
       setIsAdmin(false);
       setIsModerator(false);
     }
@@ -92,8 +93,8 @@ export function useUser(): UserAuthState {
         router.push('/onboarding');
         return;
       }
-      // If user has onboarded, they should NOT be on the onboarding page.
-      if (hasCompletedOnboarding && isOnboardingPage) {
+      // If user has onboarded, they should NOT be on the auth or onboarding pages.
+      if (hasCompletedOnboarding && (isOnboardingPage || isAuthPage)) {
         router.push('/');
         return;
       }

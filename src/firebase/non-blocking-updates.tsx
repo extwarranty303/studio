@@ -18,11 +18,11 @@ import {FirestorePermissionError} from '@/firebase/errors';
  * Initiates a setDoc operation for a document reference.
  * Does NOT await the write operation internally.
  */
-export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options: SetOptions) {
-  setDoc(docRef, data, options).catch(async (error) => {
+export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options?: SetOptions) {
+  setDoc(docRef, data, options || {}).catch(async (error) => {
     const contextualError = new FirestorePermissionError({
       path: docRef.path,
-      operation: 'write', // or 'create'/'update' based on options
+      operation: options && 'merge' in options ? 'update' : 'create',
       requestResourceData: data,
     });
     errorEmitter.emit('permission-error', contextualError);
@@ -45,6 +45,8 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
         requestResourceData: data,
       });
       errorEmitter.emit('permission-error', contextualError);
+      // Ensure the promise chain rejects so callers can optionally handle it.
+      throw contextualError;
     });
   return promise;
 }
