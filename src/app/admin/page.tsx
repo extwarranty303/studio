@@ -393,7 +393,7 @@ export default function AdminDashboardPage() {
                                         <TableCell className="font-mono text-xs">{report.postId}</TableCell>
                                         <TableCell>{report.reason}</TableCell>
                                         <TableCell className="font-mono text-xs">{report.reporterId}</TableCell>
-                                        <TableCell>{format(new Date(report.createdAt), 'MMM d, yyyy, h:mm a')}</TableCell>
+                                        <TableCell>{report.createdAt && !isNaN(new Date(report.createdAt).getTime()) ? format(new Date(report.createdAt), 'MMM d, yyyy, h:mm a') : 'Invalid Date'}</TableCell>
                                         <TableCell className="text-right">
                                             <Button asChild variant="outline" size="sm">
                                                 <Link href={`/discussions/post/${report.postId}`} target="_blank">
@@ -576,7 +576,7 @@ export default function AdminDashboardPage() {
                                             <TableCell className="font-medium">{post.title}</TableCell>
                                             <TableCell>{post.username}</TableCell>
                                             <TableCell>{post.category}</TableCell>
-                                            <TableCell>{format(new Date(post.createdAt), 'MMM d, yyyy')}</TableCell>
+                                            <TableCell>{post.createdAt && !isNaN(new Date(post.createdAt).getTime()) ? format(new Date(post.createdAt), 'MMM d, yyyy') : 'Invalid Date'}</TableCell>
                                         </TableRow>
                                     ))
                                 ) : (
