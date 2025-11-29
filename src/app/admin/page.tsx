@@ -1,3 +1,4 @@
+
 'use client';
 
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -129,7 +130,7 @@ function exportToCsv(filename: string, rows: any[]) {
  */
 export default function AdminDashboardPage() {
   const { firestore } = useFirebase();
-  const { isAdmin } = useUser();
+  const { isAdmin, isUserLoading } = useUser();
   const { toast } = useToast();
   
   const functions = getFunctions();
@@ -149,8 +150,9 @@ export default function AdminDashboardPage() {
   const POST_LIMIT = 25;
 
   // Memoized query to fetch all users.
+  // IMPORTANT: This query only runs if the user is an admin.
   const allUsersQuery = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null; // Only fetch if user is admin
+    if (!firestore || !isAdmin) return null; 
     return query(collection(firestore, 'users'), orderBy('createdAt', 'desc'));
   }, [firestore, isAdmin]);
 
@@ -179,7 +181,7 @@ export default function AdminDashboardPage() {
   const { data: symptoms, isLoading: isLoadingSymptoms } = useCollection<Symptom>(allSymptomsQuery);
   const { data: reports, isLoading: isLoadingReports } = useCollection<PostReport>(allReportsQuery);
   
-  const isLoadingStats = isLoadingUsers || isLoadingSymptoms || isLoadingReports || isLoadingAllPosts;
+  const isLoadingStats = isLoadingUsers || isLoadingSymptoms || isLoadingReports || isLoadingAllPosts || isUserLoading;
 
   // Initial post fetch
   useEffect(() => {
@@ -289,6 +291,14 @@ export default function AdminDashboardPage() {
         toast({ variant: 'destructive', title: 'Connection Failed', description: error.message });
       });
   };
+
+  if (isUserLoading) {
+      return (
+        <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      )
+  }
 
 
   return (

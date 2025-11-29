@@ -1,3 +1,4 @@
+
 /**
  * This ruleset enforces a strict, multi-level user-ownership security model for a
  * React code analysis application. It is designed for rapid prototyping, focusing on
@@ -72,8 +73,12 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------------
-    // User Profile Rules
+    // User Profile & Usernames Rules
     // ------------------------------------------------------------------------
+    match /usernames/{username} {
+      allow read: if true; // Publicly readable to check for existence
+      allow create, update, delete: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+    }
 
     /**
      * @description Controls access to a user's own profile document.
@@ -86,9 +91,9 @@ service cloud.firestore {
       // Owners can read their own profile, Admins can read any.
       allow get: if isOwner(userId) || isAdmin();
       // Only admins can list all users.
-      allow list: if isAdmin() || isOwner(userId);
-      // Owners can create their own profile, ensuring the ID matches.
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow list: if isAdmin();
+      // Owners can create their own profile.
+      allow create: if isOwner(userId);
       // Admins can update any user's document.
       // Users can only update their own, and cannot change their roles or username.
       // The hasCompletedOnboarding flag can only be set to true by the user.
@@ -98,7 +103,6 @@ service cloud.firestore {
                         && request.resource.data.username == resource.data.username
                         && (
                             // Allow update if onboarding is already complete
-                            !('hasCompletedOnboarding' in resource.data) ||
                             resource.data.hasCompletedOnboarding == true ||
                             // Or if this update is completing the onboarding
                             request.resource.data.hasCompletedOnboarding == true
