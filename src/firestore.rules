@@ -86,7 +86,7 @@ service cloud.firestore {
       // Owners can read their own profile, Admins can read any.
       allow get: if isOwner(userId) || isAdmin();
       // Only admins can list all users.
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isOwner(userId);
       // Owners can create their own profile, ensuring the ID matches.
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       // Admins can update any user's document.

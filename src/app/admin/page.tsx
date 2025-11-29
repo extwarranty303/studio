@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { Loader2, User, MessageSquare, Activity, Download, ShieldAlert, FileText, CheckCircle, Trash2, KeyRound } from 'lucide-react';
 import Link from 'next/link';
 
-import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirebase, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { AppHeader } from '@/components/app/header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -129,6 +129,7 @@ function exportToCsv(filename: string, rows: any[]) {
  */
 export default function AdminDashboardPage() {
   const { firestore } = useFirebase();
+  const { isAdmin } = useUser();
   const { toast } = useToast();
   
   const functions = getFunctions();
@@ -149,9 +150,9 @@ export default function AdminDashboardPage() {
 
   // Memoized query to fetch all users.
   const allUsersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null; // Only fetch if user is admin
     return query(collection(firestore, 'users'), orderBy('createdAt', 'desc'));
-  }, [firestore]);
+  }, [firestore, isAdmin]);
 
   // Query to get all discussions for counting total posts.
   const allDiscussionsQueryForCount = useMemoFirebase(() => {
@@ -405,106 +406,108 @@ export default function AdminDashboardPage() {
 
             <div className="grid gap-8 md:grid-cols-1">
                 {/* User Management Table */}
-                  <Card className="glassmorphism">
-                      <CardHeader className="flex flex-row items-center justify-between">
-                          <div>
-                              <CardTitle>User Management</CardTitle>
-                              <CardDescription>View and manage all registered users.</CardDescription>
-                          </div>
-                          <Button variant="outline" size="sm" onClick={handleExportUsers} disabled={isLoadingUsers || !users || users.length === 0}>
-                            <Download className="mr-2 h-4 w-4" />
-                            Export Users
-                          </Button>
-                      </CardHeader>
-                      <CardContent>
-                          <Table>
-                              <TableHeader>
-                                  <TableRow>
-                                      <TableHead>Username</TableHead>
-                                      <TableHead>Email</TableHead>
-                                      <TableHead>Role</TableHead>
-                                      <TableHead>Date Joined</TableHead>
-                                      <TableHead className="text-right">Actions</TableHead>
-                                  </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                  {isLoadingUsers ? (
-                                      <TableRow>
-                                          <TableCell colSpan={5} className="text-center">
-                                              <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-                                          </TableCell>
-                                      </TableRow>
-                                  ) : users && users.length > 0 ? (
-                                      users.map(user => (
-                                          <TableRow key={user.id}>
-                                              <TableCell className="font-medium">{user.username}</TableCell>
-                                              <TableCell>{user.email}</TableCell>
-                                              <TableCell>
-                                                  {user.roles?.admin ? (
-                                                      <Badge variant="destructive">Admin</Badge>
-                                                  ) : user.roles?.moderator ? (
-                                                      <Badge variant="secondary">Moderator</Badge>
-                                                  ) : (
-                                                      <Badge variant="outline">User</Badge>
-                                                  )}
-                                              </TableCell>
-                                              <TableCell>{format(new Date(user.createdAt), 'MMM d, yyyy')}</TableCell>
-                                              <TableCell className="text-right space-x-2">
-                                                  <Button 
-                                                      variant="outline" 
-                                                      size="sm"
-                                                      disabled={!!user.roles?.moderator || !!user.roles?.admin}
-                                                      onClick={() => handleMakeModerator(user.id)}
-                                                  >
-                                                    {user.roles?.moderator ? (
-                                                      <>
-                                                        <CheckCircle className="mr-2 h-4 w-4" />
-                                                        Moderator
-                                                      </>
-                                                    ) : user.roles?.admin ? (
-                                                        'Admin'
+                  {isAdmin && (
+                    <Card className="glassmorphism">
+                        <CardHeader className="flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle>User Management</CardTitle>
+                                <CardDescription>View and manage all registered users.</CardDescription>
+                            </div>
+                            <Button variant="outline" size="sm" onClick={handleExportUsers} disabled={isLoadingUsers || !users || users.length === 0}>
+                              <Download className="mr-2 h-4 w-4" />
+                              Export Users
+                            </Button>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Username</TableHead>
+                                        <TableHead>Email</TableHead>
+                                        <TableHead>Role</TableHead>
+                                        <TableHead>Date Joined</TableHead>
+                                        <TableHead className="text-right">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {isLoadingUsers ? (
+                                        <TableRow>
+                                            <TableCell colSpan={5} className="text-center">
+                                                <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : users && users.length > 0 ? (
+                                        users.map(user => (
+                                            <TableRow key={user.id}>
+                                                <TableCell className="font-medium">{user.username}</TableCell>
+                                                <TableCell>{user.email}</TableCell>
+                                                <TableCell>
+                                                    {user.roles?.admin ? (
+                                                        <Badge variant="destructive">Admin</Badge>
+                                                    ) : user.roles?.moderator ? (
+                                                        <Badge variant="secondary">Moderator</Badge>
                                                     ) : (
-                                                      'Make Moderator'
+                                                        <Badge variant="outline">User</Badge>
                                                     )}
-                                                  </Button>
-                                                  <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                      <Button
-                                                        variant="destructive"
+                                                </TableCell>
+                                                <TableCell>{format(new Date(user.createdAt), 'MMM d, yyyy')}</TableCell>
+                                                <TableCell className="text-right space-x-2">
+                                                    <Button 
+                                                        variant="outline" 
                                                         size="sm"
-                                                        disabled={!!user.roles?.admin}
-                                                      >
-                                                        <Trash2 className="mr-2 h-4 w-4" />
-                                                        Delete
-                                                      </Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent className="glassmorphism">
-                                                      <AlertDialogHeader>
-                                                        <AlertDialogTitle>Delete User: {user.username}?</AlertDialogTitle>
-                                                        <AlertDialogDescription>
-                                                          This action cannot be undone. This will permanently delete the user's account and all associated data from Firebase Authentication and Firestore. This requires a backend Cloud Function to execute securely.
-                                                        </AlertDialogDescription>
-                                                      </AlertDialogHeader>
-                                                      <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                        <AlertDialogAction onClick={() => handleDeleteUser(user.id)}>
-                                                          Yes, Delete User
-                                                        </AlertDialogAction>
-                                                      </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                  </AlertDialog>
-                                              </TableCell>
-                                          </TableRow>
-                                      ))
-                                  ) : (
-                                      <TableRow>
-                                          <TableCell colSpan={5} className="text-center">No users found.</TableCell>
-                                      </TableRow>
-                                  )}
-                              </TableBody>
-                          </Table>
-                      </CardContent>
-                  </Card>
+                                                        disabled={!!user.roles?.moderator || !!user.roles?.admin}
+                                                        onClick={() => handleMakeModerator(user.id)}
+                                                    >
+                                                      {user.roles?.moderator ? (
+                                                        <>
+                                                          <CheckCircle className="mr-2 h-4 w-4" />
+                                                          Moderator
+                                                        </>
+                                                      ) : user.roles?.admin ? (
+                                                          'Admin'
+                                                      ) : (
+                                                        'Make Moderator'
+                                                      )}
+                                                    </Button>
+                                                    <AlertDialog>
+                                                      <AlertDialogTrigger asChild>
+                                                        <Button
+                                                          variant="destructive"
+                                                          size="sm"
+                                                          disabled={!!user.roles?.admin}
+                                                        >
+                                                          <Trash2 className="mr-2 h-4 w-4" />
+                                                          Delete
+                                                        </Button>
+                                                      </AlertDialogTrigger>
+                                                      <AlertDialogContent className="glassmorphism">
+                                                        <AlertDialogHeader>
+                                                          <AlertDialogTitle>Delete User: {user.username}?</AlertDialogTitle>
+                                                          <AlertDialogDescription>
+                                                            This action cannot be undone. This will permanently delete the user's account and all associated data from Firebase Authentication and Firestore. This requires a backend Cloud Function to execute securely.
+                                                          </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                          <AlertDialogAction onClick={() => handleDeleteUser(user.id)}>
+                                                            Yes, Delete User
+                                                          </AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                      </AlertDialogContent>
+                                                    </AlertDialog>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={5} className="text-center">No users found.</TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                  )}
                 
                 {/* IAM Integration Card */}
                   <Card className="glassmorphism">
