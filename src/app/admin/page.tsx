@@ -150,30 +150,30 @@ export default function AdminDashboardPage() {
   const POST_LIMIT = 25;
 
   // Memoized query to fetch all users.
-  // IMPORTANT: This query only runs if the user is an admin.
+  // IMPORTANT: This query only runs if the user is an admin and loading is complete.
   const allUsersQuery = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null; 
+    if (!firestore || isUserLoading || !isAdmin) return null; 
     return query(collection(firestore, 'users'), orderBy('createdAt', 'desc'));
-  }, [firestore, isAdmin]);
+  }, [firestore, isAdmin, isUserLoading]);
 
   // Query to get all discussions for counting total posts.
   const allDiscussionsQueryForCount = useMemoFirebase(() => {
-      if (!firestore) return null;
+      if (!firestore || isUserLoading) return null;
       return collection(firestore, 'discussions');
-  }, [firestore]);
+  }, [firestore, isUserLoading]);
 
 
   // Memoized query to fetch all symptom documents (only for counting).
   const allSymptomsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || isUserLoading) return null;
     return collectionGroup(firestore, 'symptoms');
-  }, [firestore]);
+  }, [firestore, isUserLoading]);
   
   // Memoized query to fetch all reports from the 'reports' subcollection group.
   const allReportsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || isUserLoading) return null;
     return query(collectionGroup(firestore, 'reports'), orderBy('createdAt', 'desc'));
-  }, [firestore]);
+  }, [firestore, isUserLoading]);
 
 
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(allUsersQuery);
@@ -608,4 +608,5 @@ export default function AdminDashboardPage() {
   );
 }
 
+    
     
