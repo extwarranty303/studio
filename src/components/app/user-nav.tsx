@@ -16,10 +16,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useFirebase, useUser, useDoc, useMemoFirebase } from '@/firebase';
-import { Loader2, Activity, MessageSquare, Home } from 'lucide-react';
-import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import { signOut } from 'firebase/auth';
 import { doc } from 'firebase/firestore';
-
+import { Loader2, Activity, MessageSquare, Home, LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 /**
  * @fileoverview UserNav component displays the user's avatar and a dropdown menu
@@ -41,8 +43,10 @@ interface UserProfile {
  * @returns {React.ReactElement} A user navigation component.
  */
 export function UserNav() {
-  const { firestore } = useFirebase();
+  const { firestore, auth } = useFirebase();
   const { user, isUserLoading } = useUser();
+  const router = useRouter();
+  const { toast } = useToast();
 
   // Memoized document reference to the user's profile in Firestore.
   const userProfileRef = useMemoFirebase(() => {
@@ -52,6 +56,24 @@ export function UserNav() {
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      toast({
+        title: 'Signed Out',
+        description: 'You have been successfully signed out.',
+      });
+      router.push('/auth');
+    } catch (error) {
+      console.error('Error signing out:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not sign you out. Please try again.',
+      });
+    }
+  };
+
   // Display a loader while authentication or profile data is being fetched.
   if (isUserLoading || (user && isProfileLoading)) {
     return <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />;
@@ -107,6 +129,11 @@ export function UserNav() {
              </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer">
+          <LogOut className="mr-2 h-4 w-4" />
+          <span>Log out</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
