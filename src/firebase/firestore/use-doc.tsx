@@ -48,7 +48,6 @@ export function useDoc<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
-    // If the reference is not ready, exit early.
     if (!memoizedDocRef) {
       setIsLoading(false);
       setData(null);
@@ -56,7 +55,6 @@ export function useDoc<T = any>(
       return;
     }
 
-    // Critical guard against invalid paths.
     if (memoizedDocRef.path && memoizedDocRef.path.includes('undefined')) {
       setIsLoading(false);
       setData(null);
@@ -95,7 +93,6 @@ export function useDoc<T = any>(
     return () => unsubscribe();
   }, [memoizedDocRef]);
   
-  // Developer guard: Enforce the use of `useMemoFirebase`.
   if (memoizedDocRef && !memoizedDocRef.__memo) {
     throw new Error(
       `The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`

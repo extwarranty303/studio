@@ -53,20 +53,16 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
-    // If the query is not ready (e.g., waiting for user ID), exit early.
-    // This is a key part of preventing race conditions.
     if (!memoizedTargetRefOrQuery) {
-      setIsLoading(false); // No longer loading, we are just waiting for a valid query
+      setIsLoading(false); 
       setData(null);
       setError(null);
       return;
     }
     
-    // Explicitly check for 'undefined' in the path. This is a critical guard
-    // against invalid queries being sent to Firestore.
     const path = (memoizedTargetRefOrQuery as any).path;
     if (path && path.includes('undefined')) {
-      setIsLoading(false); // Stop loading, as the query is invalid.
+      setIsLoading(false);
       setData(null);
       setError(new Error(`Invalid query: path contains undefined segment (${path})`));
       return;
@@ -105,20 +101,16 @@ export function useCollection<T = any>(
       },
     );
 
-    // Cleanup function to unsubscribe from the listener on component unmount.
     return () => unsubscribe();
   }, [memoizedTargetRefOrQuery]);
 
-  // Developer guard: Enforce the use of `useMemoFirebase` to prevent common bugs.
   if (memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     const isStandardQuery = !!(memoizedTargetRefOrQuery as any).path;
     if (isStandardQuery) {
-      // This is a hard error because it almost always leads to infinite loops.
       throw new Error(
         `The query for path "${(memoizedTargetRefOrQuery as any).path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
       );
     } else {
-      // For more complex queries (like collectionGroup), just warn the user.
       console.warn(
         'A query was passed to useCollection without being wrapped in useMemoFirebase. This can lead to infinite render loops. Query:',
         memoizedTargetRefOrQuery

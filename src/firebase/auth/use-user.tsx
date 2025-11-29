@@ -73,9 +73,8 @@ export function useUser(): UserAuthState {
       return;
     }
     
-    // This effect specifically handles loading custom claims from the user's ID token.
     setClaimsLoading(true);
-    user.getIdTokenResult(true) // Force refresh of the token to get the latest claims.
+    user.getIdTokenResult(true) 
       .then((idTokenResult) => {
         setIsAdmin(!!idTokenResult.claims.admin);
         setIsModerator(!!idTokenResult.claims.moderator);
@@ -92,12 +91,9 @@ export function useUser(): UserAuthState {
 
   const hasCompletedOnboarding = !!userProfile?.hasCompletedOnboarding;
   
-  // The definitive loading state. The user is only considered "loaded" when we have both
-  // their auth state, their profile data, and their custom claims.
   const isUserLoading = isAuthLoading || (user && isProfileLoading) || (user && isClaimsLoading);
 
   useEffect(() => {
-    // Wait until all loading is complete before enforcing any routing rules.
     if (isUserLoading) {
       return;
     }
@@ -105,21 +101,17 @@ export function useUser(): UserAuthState {
     const isPublicPath = PUBLIC_PATHS.some(path => pathname.startsWith(path));
     const isOnboardingPath = pathname.startsWith('/onboarding');
 
-    // If no user is logged in, they must be on a public path. If not, redirect to auth.
     if (!user && !isPublicPath) {
       router.push('/auth');
       return;
     }
 
     if (user) {
-      // If the user has not completed onboarding, they must be on the onboarding page.
       if (!hasCompletedOnboarding && !isOnboardingPath) {
         router.push('/onboarding');
         return;
       }
       
-      // If the user has completed onboarding but is on a public path (like /auth) or the onboarding page,
-      // redirect them to the main dashboard.
       if (hasCompletedOnboarding && (isPublicPath || isOnboardingPath)) {
         router.push('/');
         return;
