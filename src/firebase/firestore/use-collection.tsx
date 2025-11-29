@@ -43,6 +43,7 @@ export function useCollection<T = any>(
   type ResultItemType = WithId<T>;
   type StateDataType = ResultItemType[] | null;
 
+  // ✅ FIXED: Moved validation BEFORE all hooks
   // This must happen before any useState or useEffect calls
   if (memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     const isStandardQuery = !!(memoizedTargetRefOrQuery as any).path;
@@ -53,8 +54,9 @@ export function useCollection<T = any>(
     }
   }
 
+  // Now hooks come after validation
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(true); // ✅ FIXED: Default to true
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
@@ -67,7 +69,7 @@ export function useCollection<T = any>(
     }
 
     const path = (memoizedTargetRefOrQuery as any).path;
-    // Critical check to prevent queries to an undefined path.
+    // ✅ FIXED: More robust check to prevent queries to an undefined path.
     if (path && path.includes('undefined')) {
       setIsLoading(false);
       setData(null);

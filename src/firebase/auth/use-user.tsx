@@ -51,25 +51,32 @@ export function useUser(): UserAuthState {
 
   const [isAdmin, setIsAdmin] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
+  
+  // A state to track if claims have been loaded
+  const [areClaimsLoading, setAreClaimsLoading] = useState(true);
+
 
   const hasCompletedOnboarding = userProfile?.hasCompletedOnboarding ?? false;
 
   useEffect(() => {
-    // Start loading whenever the firebase user or profile starts loading
-    const combinedLoading = isFirebaseUserLoading || (user && isProfileLoading);
+    // Determine overall loading state
+    const combinedLoading = isFirebaseUserLoading || (user && (isProfileLoading || areClaimsLoading));
     setIsUserLoading(combinedLoading);
     
     if (user) {
+      setAreClaimsLoading(true); // Start loading claims
       user.getIdTokenResult().then((idTokenResult) => {
         setIsAdmin(!!idTokenResult.claims.admin);
         setIsModerator(!!idTokenResult.claims.moderator);
+        setAreClaimsLoading(false); // Finish loading claims
       });
     } else if (!isFirebaseUserLoading) {
       // If there's no user and we're not loading, then there are no roles.
       setIsAdmin(false);
       setIsModerator(false);
+      setAreClaimsLoading(false);
     }
-  }, [user, isFirebaseUserLoading, isProfileLoading]);
+  }, [user, isFirebaseUserLoading, isProfileLoading, areClaimsLoading]); // Added areClaimsLoading dependency
 
   const router = useRouter();
   const pathname = usePathname();
