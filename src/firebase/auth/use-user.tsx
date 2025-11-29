@@ -56,7 +56,8 @@ export function useUser(): UserAuthState {
 
   useEffect(() => {
     // Start loading whenever the firebase user or profile starts loading
-    setIsUserLoading(isFirebaseUserLoading || isProfileLoading);
+    const combinedLoading = isFirebaseUserLoading || (user && isProfileLoading);
+    setIsUserLoading(combinedLoading);
     
     if (user) {
       user.getIdTokenResult().then((idTokenResult) => {
