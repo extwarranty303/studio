@@ -3,12 +3,14 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
 import { logger } from "firebase-functions/v2";
-import { googleGenai } from '@genkit-ai/google-genai';
+import { googleAI } from '@genkit-ai/google-genai';
 import { genkit } from 'genkit';
 import { z } from 'zod';
 
+export * from './users';
+
 const ai = genkit({
-    plugins: [googleGenai()],
+    plugins: [googleAI()],
 });
 
 admin.initializeApp();

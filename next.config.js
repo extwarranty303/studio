@@ -24,12 +24,6 @@ const nextConfig = {
       },
     ],
   },
-  experimental: {
-    allowedDevOrigins: [
-      '*.cluster-zsqzu5kebnaemxbyqrvoim2lxo.cloudworkstations.dev',
-      '*.cluster-omu5xfjeevhmgwf75twfksi4vc.cloudworkstations.dev',
-    ],
-  },
 };
 
 module.exports = nextConfig;

@@ -1,4 +1,5 @@
 "use strict";
+'use server';
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -32,49 +33,28 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.analyzeSymptomPatterns = exports.onSymptomCreated = exports.sendNotificationEmail = exports.generateSymptomReport = exports.onUserCreatedTrigger = void 0;
+exports.analyzeSymptomPatterns = exports.onSymptomCreated = exports.sendNotificationEmail = exports.generateSymptomReport = void 0;
 const https_1 = require("firebase-functions/v2/https");
-const identity_1 = require("firebase-functions/v2/identity");
 const firestore_1 = require("firebase-functions/v2/firestore");
 const admin = __importStar(require("firebase-admin"));
 const v2_1 = require("firebase-functions/v2");
-const flow_1 = require("@genkit-ai/flow");
 const google_genai_1 = require("@genkit-ai/google-genai");
-const ai_1 = require("@genkit-ai/ai");
-const z = __importStar(require("zod"));
-const core_1 = require("@genkit-ai/core");
-(0, core_1.configureGenkit)({
-    plugins: [(0, google_genai_1.googleGenai)()],
-    logLevel: 'debug',
-    enableTracingAndMetrics: true,
+const genkit_1 = require("genkit");
+const zod_1 = require("zod");
+__exportStar(require("./users"), exports);
+const ai = (0, genkit_1.genkit)({
+    plugins: [(0, google_genai_1.googleAI)()],
 });
 admin.initializeApp();
-exports.onUserCreatedTrigger = (0, identity_1.beforeUserCreated)(async (event) => {
-    const user = event.data;
-    try {
-        await admin.firestore().collection("users").doc(user.uid).set({
-            email: user.email,
-            displayName: user.displayName || "",
-            photoURL: user.photoURL || "",
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            emailVerified: user.emailVerified,
-            totalSymptoms: 0,
-        });
-        v2_1.logger.info(`User profile created for ${user.uid}`);
-    }
-    catch (error) {
-        v2_1.logger.error("Error creating user profile:", error);
-    }
-});
 exports.generateSymptomReport = (0, https_1.onCall)(async (request) => {
-    if (!request.auth) {
-        throw new https_1.HttpsError("unauthenticated", "User must be authenticated to generate reports.");
-    }
-    const userId = request.auth.uid;
+    const userId = request.data.userId; // Assume userId is passed in data
     const { startDate, endDate } = request.data;
-    if (!startDate || !endDate) {
-        throw new https_1.HttpsError("invalid-argument", "startDate and endDate are required");
+    if (!userId || !startDate || !endDate) {
+        throw new https_1.HttpsError("invalid-argument", "userId, startDate and endDate are required");
     }
     try {
         const symptomsSnapshot = await admin
@@ -122,9 +102,6 @@ exports.generateSymptomReport = (0, https_1.onCall)(async (request) => {
     }
 });
 exports.sendNotificationEmail = (0, https_1.onCall)(async (request) => {
-    if (!request.auth) {
-        throw new https_1.HttpsError("unauthenticated", "User must be authenticated.");
-    }
     const { recipientEmail, subject, message } = request.data;
     if (!recipientEmail || !subject || !message) {
         throw new https_1.HttpsError("invalid-argument", "recipientEmail, subject, and message are required");
@@ -186,11 +163,27 @@ function getMostCommon(arr) {
     }
     return mostCommon;
 }
+const analyzeFlow = ai.defineFlow({
+    name: 'analyzeFlow',
+    inputSchema: zod_1.z.string(),
+    outputSchema: zod_1.z.string(),
+}, async (prompt) => {
+    const llmResponse = await ai.generate({
+        prompt: prompt,
+        model: 'gemini-1.0-pro',
+        config: {
+            maxOutputTokens: 2048,
+            temperature: 0.5,
+            topP: 0.95,
+        },
+    });
+    return llmResponse.text;
+});
 exports.analyzeSymptomPatterns = (0, https_1.onCall)(async (request) => {
-    if (!request.auth) {
-        throw new https_1.HttpsError("unauthenticated", "User must be authenticated to analyze symptoms.");
+    const userId = request.data.userId;
+    if (!userId) {
+        throw new https_1.HttpsError("invalid-argument", "userId is required to analyze symptoms.");
     }
-    const userId = request.auth.uid;
     const symptoms = await getSymptoms(userId);
     const prompt = `Analyze these symptoms and identify patterns:
   ${JSON.stringify(symptoms)}
@@ -200,23 +193,7 @@ exports.analyzeSymptomPatterns = (0, https_1.onCall)(async (request) => {
   - Severity trends
   - Frequency correlations
   - Potential triggers`;
-    const analyzeFlow = (0, flow_1.defineFlow)({
-        name: 'analyzeFlow',
-        inputSchema: z.string(),
-        outputSchema: z.string(),
-    }, async (prompt) => {
-        const llmResponse = await (0, ai_1.generate)({
-            prompt: prompt,
-            model: google_genai_1.geminiPro,
-            config: {
-                maxOutputTokens: 2048,
-                temperature: 0.5,
-                topP: 0.95,
-            },
-        });
-        return llmResponse.text;
-    });
-    const result = await (0, flow_1.runFlow)(analyzeFlow, prompt);
+    const result = await analyzeFlow(prompt);
     return { insights: result };
 });
 async function getSymptoms(userId) {

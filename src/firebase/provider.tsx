@@ -65,7 +65,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   storage,
 }) => {
   // Memoize the context value
-  const contextValue = useMemo((): Omit<FirebaseContextState, keyof UserAuthState | 'user' > => {
+  const contextValue = useMemo((): FirebaseContextState => {
     const servicesAvailable = !!(firebaseApp && firestore && auth && storage);
     return {
       areServicesAvailable: servicesAvailable,
@@ -73,23 +73,15 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       firestore: servicesAvailable ? firestore : null,
       auth: servicesAvailable ? auth : null,
       storage: servicesAvailable ? storage : null,
+      user: null,
+      loading: true,
+      error: null,
+      claims: null,
     };
   }, [firebaseApp, firestore, auth, storage]);
 
-  // Provide initial empty user state before AuthProvider hydrates it
-  const fullContextValue = useMemo(() => ({
-    ...contextValue,
-    user: null,
-    isUserLoading: true,
-    userError: null,
-    isAdmin: false,
-    isModerator: false,
-    userProfile: null,
-    hasCompletedOnboarding: false,
-  }), [contextValue]);
-
   return (
-    <FirebaseContext.Provider value={fullContextValue}>
+    <FirebaseContext.Provider value={contextValue}>
       <FirebaseErrorListener />
       <AuthProvider>{children}</AuthProvider>
     </FirebaseContext.Provider>
@@ -142,4 +134,18 @@ export const useFirebaseApp = (): FirebaseApp => {
 export const useStorage = (): FirebaseStorage => {
     const { storage } = useFirebase();
     return storage;
+}
+
+export function useMemoFirebase<T>(factory: () => T, deps: React.DependencyList): T {
+  const memoized = useMemo(factory, deps);
+  
+  if (memoized && typeof memoized === 'object') {
+    Object.defineProperty(memoized, '__memo', {
+      value: true,
+      writable: false,
+      enumerable: false,
+    });
+  }
+  
+  return memoized;
 }
