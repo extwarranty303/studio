@@ -1,3 +1,4 @@
+
 'use client';
 /**
  * @fileoverview Authentication and profile hook for Chiari Connects.
