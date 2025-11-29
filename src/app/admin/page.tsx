@@ -460,7 +460,7 @@ export default function AdminDashboardPage() {
                                                         <Badge variant="outline">User</Badge>
                                                     )}
                                                 </TableCell>
-                                                <TableCell>{format(new Date(user.createdAt), 'MMM d, yyyy')}</TableCell>
+                                                <TableCell>{user.createdAt && !isNaN(new Date(user.createdAt).getTime()) ? format(new Date(user.createdAt), 'MMM d, yyyy') : 'Invalid Date'}</TableCell>
                                                 <TableCell className="text-right space-x-2">
                                                     <Button 
                                                         variant="outline" 
