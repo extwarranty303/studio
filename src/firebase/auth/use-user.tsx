@@ -73,7 +73,7 @@ export function useUser(): UserAuthState {
       return;
     }
     setClaimsLoading(true);
-    user.getIdTokenResult().then((idTokenResult) => {
+    user.getIdTokenResult(true).then((idTokenResult) => { // Force refresh of token
       setIsAdmin(!!idTokenResult.claims.admin);
       setIsModerator(!!idTokenResult.claims.moderator);
       setClaimsLoading(false);
