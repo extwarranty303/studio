@@ -14,7 +14,7 @@ Handle basic routing rules for auth and onboarding.
 import { useEffect, useMemo, useState } from "react";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { useRouter, usePathname } from "next/navigation";
-import { getSdks, useDoc, useMemoFirebase } from "@/firebase";
+import { initializeFirebase, useDoc, useMemoFirebase } from "@/firebase";
 import { doc } from "firebase/firestore";
 
 export interface UserProfile {
@@ -46,7 +46,7 @@ export interface UserAuthState {
 }
 
 // Use the shared auth instance from the initialized app.
-const { auth, firestore } = getSdks();
+const { auth, firestore } = initializeFirebase();
 const PUBLIC_PATHS = ["/auth"];
 
 export function useUser(): UserAuthState {
