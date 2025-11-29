@@ -242,7 +242,7 @@ export default function SymptomTrackerPage() {
                         Delete All Data
                     </Button>
                   </AlertDialogTrigger>
-                  <AlertDialogContent className="glassmorphism">
+                  <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                       <AlertDialogDescription>
@@ -435,7 +435,7 @@ export default function SymptomTrackerPage() {
                                 )}
                               </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0 glassmorphism">
+                            <PopoverContent className="w-auto p-0">
                               <Calendar
                                 mode="single"
                                 selected={field.value}
