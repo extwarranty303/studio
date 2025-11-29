@@ -152,26 +152,26 @@ export default function AdminDashboardPage() {
   // Memoized query to fetch all users.
   // IMPORTANT: This query only runs if the user is an admin and loading is complete.
   const allUsersQuery = useMemoFirebase(() => {
-    if (!firestore || isUserLoading || !isAdmin) return null; 
+    if (isUserLoading || !firestore || !isAdmin) return null; 
     return query(collection(firestore, 'users'), orderBy('createdAt', 'desc'));
   }, [firestore, isAdmin, isUserLoading]);
 
   // Query to get all discussions for counting total posts.
   const allDiscussionsQueryForCount = useMemoFirebase(() => {
-      if (!firestore || isUserLoading) return null;
+      if (isUserLoading || !firestore) return null;
       return collection(firestore, 'discussions');
   }, [firestore, isUserLoading]);
 
 
   // Memoized query to fetch all symptom documents (only for counting).
   const allSymptomsQuery = useMemoFirebase(() => {
-    if (!firestore || isUserLoading) return null;
+    if (isUserLoading || !firestore) return null;
     return collectionGroup(firestore, 'symptoms');
   }, [firestore, isUserLoading]);
   
   // Memoized query to fetch all reports from the 'reports' subcollection group.
   const allReportsQuery = useMemoFirebase(() => {
-    if (!firestore || isUserLoading) return null;
+    if (isUserLoading || !firestore) return null;
     return query(collectionGroup(firestore, 'reports'), orderBy('createdAt', 'desc'));
   }, [firestore, isUserLoading]);
 
@@ -185,7 +185,7 @@ export default function AdminDashboardPage() {
 
   // Initial post fetch
   useEffect(() => {
-    if (!firestore) return;
+    if (isUserLoading || !firestore) return;
 
     const fetchInitialPosts = async () => {
       setIsLoadingPosts(true);
@@ -205,7 +205,7 @@ export default function AdminDashboardPage() {
     };
 
     fetchInitialPosts();
-  }, [firestore]);
+  }, [firestore, isUserLoading]);
 
   const handleLoadMorePosts = async () => {
     if (!firestore || !lastVisible || !hasMorePosts) return;
@@ -607,3 +607,5 @@ export default function AdminDashboardPage() {
       </div>
   );
 }
+
+    
