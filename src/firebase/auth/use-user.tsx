@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuthState as useFirebaseAuthState } from 'react-firebase-hooks/auth';
 import { useRouter, usePathname } from 'next/navigation';
 import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, type DocumentData } from 'firebase/firestore';
+import type { User } from 'firebase/auth';
 
 export interface UserProfile {
   id: string;
@@ -26,7 +27,7 @@ export interface UserProfile {
 }
 
 export interface UserAuthState {
-  user: any | null;
+  user: User | null;
   isUserLoading: boolean;
   userError: Error | undefined | null;
   isAdmin: boolean;
@@ -39,7 +40,6 @@ export function useUser(): UserAuthState {
   const { auth, firestore } = useFirebase();
   const [user, isFirebaseUserLoading, userError] = useFirebaseAuthState(auth);
   
-  // This state now specifically tracks the loading of our combined user/profile/claims data
   const [isUserLoading, setIsUserLoading] = useState(true);
 
   const userProfileRef = useMemoFirebase(() => {
@@ -47,75 +47,71 @@ export function useUser(): UserAuthState {
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
 
-  const { data: userProfile, isLoading: isProfileLoading, error: profileError } = useDoc<UserProfile>(userProfileRef);
+  const { data: userProfile, isLoading: isProfileLoading, error: profileError } = useDoc<UserProfile>(userProfileRef as any);
 
   const [isAdmin, setIsAdmin] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
-  
-  // A state to track if claims have been loaded
   const [areClaimsLoading, setAreClaimsLoading] = useState(true);
-
 
   const hasCompletedOnboarding = userProfile?.hasCompletedOnboarding ?? false;
 
   useEffect(() => {
-    // Determine overall loading state
-    const combinedLoading = isFirebaseUserLoading || (user && (isProfileLoading || areClaimsLoading));
-    setIsUserLoading(combinedLoading);
-    
     if (user) {
-      setAreClaimsLoading(true); // Start loading claims
+      setAreClaimsLoading(true);
       user.getIdTokenResult().then((idTokenResult) => {
         setIsAdmin(!!idTokenResult.claims.admin);
         setIsModerator(!!idTokenResult.claims.moderator);
-        setAreClaimsLoading(false); // Finish loading claims
+        setAreClaimsLoading(false);
+      }).catch(() => {
+        setAreClaimsLoading(false);
       });
-    } else if (!isFirebaseUserLoading) {
-      // If there's no user and we're not loading, then there are no roles.
-      setIsAdmin(false);
-      setIsModerator(false);
+    } else {
       setAreClaimsLoading(false);
     }
-  }, [user, isFirebaseUserLoading, isProfileLoading, areClaimsLoading]); // Added areClaimsLoading dependency
+  }, [user]);
+
+  useEffect(() => {
+    const combinedLoading = isFirebaseUserLoading || (user && (isProfileLoading || areClaimsLoading));
+    if (!combinedLoading) {
+      setIsUserLoading(false);
+    } else {
+      setIsUserLoading(true);
+    }
+  }, [isFirebaseUserLoading, user, isProfileLoading, areClaimsLoading]);
 
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    // Wait until loading is fully complete before running any redirect logic
     if (isUserLoading) return;
 
     const isAuthPage = pathname === '/auth';
     const isOnboardingPage = pathname === '/onboarding';
 
-    // If there's no user, they should be on the auth page.
     if (!user && !isAuthPage) {
       router.push('/auth');
       return;
     }
     
     if (user) {
-      // If user exists but hasn't onboarded, they must be on the onboarding page.
       if (!hasCompletedOnboarding && !isOnboardingPage) {
         router.push('/onboarding');
         return;
       }
-      // If user has onboarded, they should NOT be on the auth or onboarding pages.
       if (hasCompletedOnboarding && (isOnboardingPage || isAuthPage)) {
         router.push('/');
         return;
       }
     }
-
   }, [user, isUserLoading, hasCompletedOnboarding, pathname, router]);
 
   return useMemo(() => ({
     user,
-    isUserLoading, // Use our combined loading state
+    isUserLoading,
     userError: userError || profileError,
     isAdmin,
     isModerator,
-    userProfile,
+    userProfile: userProfile as UserProfile | null,
     hasCompletedOnboarding,
   }), [user, isUserLoading, userError, profileError, isAdmin, isModerator, userProfile, hasCompletedOnboarding]);
 }
