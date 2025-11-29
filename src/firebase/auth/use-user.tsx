@@ -134,3 +134,5 @@ export function useUser(): UserAuthState {
     [user, isUserLoading, userError, isAdmin, isModerator, userProfile, hasCompletedOnboarding]
   );
 }
+
+    
