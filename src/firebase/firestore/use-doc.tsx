@@ -1,4 +1,3 @@
-
 'use client';
 /**
  * @fileoverview `useDoc<T>` hook for real-time subscription to a single Firestore document.

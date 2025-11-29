@@ -23,7 +23,7 @@ export type FirebaseContextState = {
   firestore: Firestore | null;
   auth: Auth | null; // The Auth service instance
   storage: FirebaseStorage | null;
-} & Omit<UserAuthState, 'user'> & { user: User | null }; // Omit original user, and redefine with firebase User type
+} & Omit<UserAuthState, 'user' | 'isUserLoading' | 'userError'> & { user: User | null; isUserLoading: boolean; userError: Error | null; };
 
 
 // Return type for useFirebase()
@@ -74,9 +74,12 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       auth: servicesAvailable ? auth : null,
       storage: servicesAvailable ? storage : null,
       user: null,
-      loading: true,
-      error: null,
-      claims: null,
+      isUserLoading: true,
+      userError: null,
+      isAdmin: false,
+      isModerator: false,
+      userProfile: null,
+      hasCompletedOnboarding: false,
     };
   }, [firebaseApp, firestore, auth, storage]);
 
@@ -144,6 +147,7 @@ export function useMemoFirebase<T>(factory: () => T, deps: React.DependencyList)
       value: true,
       writable: false,
       enumerable: false,
+      configurable: true, 
     });
   }
   
