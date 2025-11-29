@@ -101,6 +101,7 @@ export function useUser(): UserAuthState {
 
     const isPublicPath = PUBLIC_PATHS.some(path => pathname.startsWith(path));
     const isOnboardingPath = pathname.startsWith('/onboarding');
+    const isAdminPath = pathname.startsWith('/admin');
 
     // If no user is logged in, and we are on a protected page, redirect to auth.
     if (!user && !isPublicPath) {
@@ -121,8 +122,14 @@ export function useUser(): UserAuthState {
         router.push('/');
         return;
       }
+
+      // If user is NOT an admin and tries to access the admin page, redirect home.
+      if (!isAdmin && isAdminPath) {
+        router.push('/');
+        return;
+      }
     }
-  }, [user, isUserLoading, hasCompletedOnboarding, pathname, router]);
+  }, [user, isUserLoading, hasCompletedOnboarding, isAdmin, pathname, router]);
 
   // Memoize the final return object to prevent unnecessary re-renders in consuming components.
   return useMemo(

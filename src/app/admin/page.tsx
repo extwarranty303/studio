@@ -335,7 +335,7 @@ export default function AdminDashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">
-                     {isLoadingAllPosts ? <Loader2 className="h-6 w-6 animate-spin" /> : allPostsForCount?.length ?? 0}
+                     {isLoadingStats ? <Loader2 className="h-6 w-6 animate-spin" /> : allPostsForCount?.length ?? 0}
                   </div>
                 </CardContent>
               </Card>
