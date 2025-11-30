@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -19,7 +20,7 @@ import { useFirebase, useUser, useDoc, useMemoFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { signOut } from 'firebase/auth';
 import { doc } from 'firebase/firestore';
-import { Loader2, Activity, MessageSquare, Home, LogOut } from 'lucide-react';
+import { Loader2, Activity, MessageSquare, Home, LogOut, User as UserIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -114,6 +115,12 @@ export function UserNav() {
             <Link href="/">
               <Home className="mr-2 h-4 w-4" />
               <span>Home</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href={`/profile/${userProfile?.username}`}>
+              <UserIcon className="mr-2 h-4 w-4" />
+              <span>My Profile</span>
             </Link>
           </DropdownMenuItem>
            <DropdownMenuItem asChild>
