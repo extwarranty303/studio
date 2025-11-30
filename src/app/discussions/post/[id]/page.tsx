@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
@@ -54,7 +53,7 @@ interface DiscussionPost {
 }
 
 // Defines the shape of a bookmark document.
-interface Bookmark {
+interface BookmarkDoc {
     postId: string;
     userId: string;
     createdAt: string;
@@ -116,46 +115,56 @@ export default function PostPage() {
   }, [firestore, user, id]);
 
   const { data: post, isLoading: isLoadingPost, error: postError } = useDoc<DiscussionPost>(postRef);
-  const { data: bookmarkData, isLoading: isLoadingBookmark } = useDoc<Bookmark>(bookmarkRef);
+  const { data: bookmarkData, isLoading: isLoadingBookmark } = useDoc<BookmarkDoc>(bookmarkRef);
 
-  // Derive the bookmarked state from the fetched data.
-  const isBookmarked = !!bookmarkData;
+  // Local optimistic state for bookmarking
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  
+  // Effect to sync local state with fetched data
+  useEffect(() => {
+      setIsBookmarked(!!bookmarkData);
+  }, [bookmarkData]);
 
   const isLoading = isLoadingPost || isLoadingBookmark;
 
   /**
-   * Toggles the bookmark status for the current post.
+   * Toggles the bookmark status for the current post with an optimistic UI update.
    */
   const handleToggleBookmark = async () => {
     if (!user || !post || !bookmarkRef || !firestore) return;
 
-    if (isBookmarked) {
+    // Optimistically update the UI
+    const currentlyBookmarked = isBookmarked;
+    setIsBookmarked(!currentlyBookmarked);
+
+    if (currentlyBookmarked) {
         // Delete the bookmark
         deleteDocumentNonBlocking(bookmarkRef);
         toast({ title: 'Bookmark removed.' });
     } else {
         // Create the bookmark
-        const newBookmark: Bookmark = {
+        const newBookmark: BookmarkDoc = {
             postId: post.id,
             userId: user.uid,
             createdAt: new Date().toISOString(),
         };
         setDocumentNonBlocking(bookmarkRef, newBookmark, { merge: false });
 
-        // Award points to the post author
+        // Award points to the post author in the background
         const authorRef = doc(firestore, 'users', post.userId);
-        try {
-            await runTransaction(firestore, async (transaction) => {
-                const authorDoc = await transaction.get(authorRef);
-                if (authorDoc.exists()) {
-                    transaction.update(authorRef, { points: increment(5) });
-                }
-            });
+        runTransaction(firestore, async (transaction) => {
+            const authorDoc = await transaction.get(authorRef);
+            if (authorDoc.exists()) {
+                transaction.update(authorRef, { points: increment(5) });
+            }
+        }).then(() => {
             toast({ title: 'Post bookmarked!', description: "The author has been awarded 5 points." });
-        } catch (error) {
+        }).catch((error) => {
             console.error("Failed to award points:", error);
-            toast({ variant: "destructive", title: 'Error', description: "Could not award points to the author." });
-        }
+            // Optionally, revert the optimistic update and show an error
+            setIsBookmarked(currentlyBookmarked);
+            toast({ variant: "destructive", title: 'Error', description: "Could not save bookmark. Please try again." });
+        });
     }
   };
 
@@ -275,7 +284,7 @@ export default function PostPage() {
                             </DialogContent>
                         </Dialog>
                         <Button variant="outline" size="icon" onClick={handleToggleBookmark} aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark post'}>
-                            <Bookmark className={`h-5 w-5 ${isBookmarked ? 'fill-primary text-primary' : ''}`} />
+                            <Bookmark className={`h-5 w-5 transition-colors duration-200 ${isBookmarked ? 'fill-primary text-primary' : ''}`} />
                         </Button>
                         <Dialog>
                             <DialogTrigger asChild>

@@ -1,4 +1,3 @@
-
 'use client';
 /**
  * @fileoverview Authentication and profile hook for Chiari Connects.
@@ -16,6 +15,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { doc } from 'firebase/firestore';
 
 import { initializeFirebase, useDoc, useMemoFirebase } from '@/firebase';
+import { Loader2 } from 'lucide-react';
 
 export interface UserProfile {
   id: string;
@@ -91,11 +91,9 @@ export function useUser(): UserAuthState {
 
   const hasCompletedOnboarding = !!userProfile?.hasCompletedOnboarding;
   
-  // The user is considered "loading" if any of the critical async operations are in progress.
-  const isUserLoading = isAuthLoading || (user && isProfileLoading) || (user && isClaimsLoading);
+  const isUserLoading = isAuthLoading || (user && (isProfileLoading || isClaimsLoading));
 
   useEffect(() => {
-    // Do not perform any redirects while data is still loading.
     if (isUserLoading) {
       return;
     }
@@ -104,27 +102,22 @@ export function useUser(): UserAuthState {
     const isOnboardingPath = pathname.startsWith('/onboarding');
     const isAdminPath = pathname.startsWith('/admin');
 
-    // If no user is logged in, and we are on a protected page, redirect to auth.
     if (!user && !isPublicPath) {
       router.push('/auth');
       return;
     }
     
-    // If a user is logged in, enforce onboarding and other routing rules.
     if (user) {
-      // If user hasn't completed onboarding, and they are not on the onboarding page, force them there.
       if (!hasCompletedOnboarding && !isOnboardingPath) {
         router.push('/onboarding');
         return;
       }
       
-      // If user HAS completed onboarding but is trying to access auth or onboarding pages, redirect them to home.
       if (hasCompletedOnboarding && (isPublicPath || isOnboardingPath)) {
         router.push('/');
         return;
       }
 
-      // If user is NOT an admin and tries to access the admin page, redirect home.
       if (!isAdmin && isAdminPath) {
         router.push('/');
         return;
@@ -132,7 +125,17 @@ export function useUser(): UserAuthState {
     }
   }, [user, isUserLoading, hasCompletedOnboarding, isAdmin, pathname, router]);
 
-  // Memoize the final return object to prevent unnecessary re-renders in consuming components.
+  const AuthAwareLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    if (isUserLoading) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center bg-background">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        );
+    }
+    return <>{children}</>;
+  };
+
   return useMemo(
     () => ({
       user,
@@ -142,6 +145,7 @@ export function useUser(): UserAuthState {
       isModerator,
       userProfile: userProfile ?? null,
       hasCompletedOnboarding,
+      AuthAwareLayout
     }),
     [user, isUserLoading, userError, isAdmin, isModerator, userProfile, hasCompletedOnboarding]
   );

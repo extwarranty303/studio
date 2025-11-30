@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -45,7 +44,6 @@ export function useCollection<T = any>(
       if (isStandardQuery) {
         throw new Error(`The query for path "${(memoizedQuery as any).path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`);
       } else {
-        // It might be a collection group or other complex query. Warn the developer.
         console.warn('A query was passed to useCollection without being wrapped in useMemoFirebase. This can lead to infinite render loops. Query:', memoizedQuery);
       }
   }
@@ -55,7 +53,6 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
-    // If the query isn't ready, set loading to false and clear data/errors.
     if (!memoizedQuery) {
       setIsLoading(false);
       setData(null);
@@ -63,7 +60,6 @@ export function useCollection<T = any>(
       return;
     }
     
-    // Critical check: Ensure the path doesn't contain 'undefined'.
     const path = (memoizedQuery as any).path;
     if (path && path.includes('undefined')) {
         const pathError = new Error(`Invalid query: path contains undefined segment (${path})`);
@@ -73,7 +69,6 @@ export function useCollection<T = any>(
         return;
     }
 
-    // Start loading as we are about to attach the listener.
     setIsLoading(true);
 
     const unsubscribe = onSnapshot(

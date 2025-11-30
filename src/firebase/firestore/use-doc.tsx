@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect } from 'react';
 import { DocumentReference, onSnapshot, FirestoreError } from 'firebase/firestore';
@@ -31,7 +30,6 @@ export function useDoc<T = any>(
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
-  // Validation must happen before any useState or useEffect calls.
   if (memoizedDocRef && !memoizedDocRef.__memo) {
     throw new Error(
       `The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
@@ -43,7 +41,6 @@ export function useDoc<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
-    // If the doc ref is not ready, do not fetch.
     if (!memoizedDocRef) {
       setIsLoading(false);
       setData(null);
@@ -51,7 +48,6 @@ export function useDoc<T = any>(
       return;
     }
 
-    // Critical check to prevent queries to an undefined path.
     if (memoizedDocRef.path && memoizedDocRef.path.includes('undefined')) {
       const pathError = new Error(
         `Invalid document reference: path contains undefined segment (${memoizedDocRef.path})`
@@ -70,7 +66,7 @@ export function useDoc<T = any>(
         if (snapshot.exists()) {
           setData({ id: snapshot.id, ...snapshot.data() } as WithId<T>);
         } else {
-          setData(null); // Document does not exist
+          setData(null);
         }
         setError(null);
         setIsLoading(false);
@@ -89,7 +85,6 @@ export function useDoc<T = any>(
       }
     );
 
-    // Cleanup subscription on unmount
     return () => unsubscribe();
   }, [memoizedDocRef]);
 

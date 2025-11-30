@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, DependencyList } from 'react';
@@ -31,13 +30,12 @@ export function useMemoFirebase<T>(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const memoized = useMemo(factory, deps);
   
-  // If the created object is not null/undefined, tag it.
   if (memoized && typeof memoized === 'object') {
     Object.defineProperty(memoized, '__memo', {
       value: true,
       writable: false,
-      configurable: true, // This allows the property to be re-defined if necessary
-      enumerable: false, // This keeps it from showing up in `for...in` loops or `JSON.stringify`
+      configurable: true, 
+      enumerable: false, 
     });
   }
   
