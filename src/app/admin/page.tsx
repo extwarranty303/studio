@@ -54,7 +54,7 @@ interface UserProfile {
   id: string;
   username: string;
   email: string;
-  createdAt: string;
+  createdAt?: string;
   roles?: {
     admin?: boolean;
     moderator?: boolean;
@@ -108,7 +108,7 @@ function exportToCsv(filename: string, rows: any[]) {
     ),
   ].join('\n');
 
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf--8;' });
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   if (link.download !== undefined) {
     const url = URL.createObjectURL(blob);
@@ -292,15 +292,6 @@ export default function AdminDashboardPage() {
       });
   };
 
-  if (isUserLoading) {
-      return (
-        <div className="flex h-screen w-full items-center justify-center bg-background">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      )
-  }
-
-
   return (
       <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
         <AppHeader onUploadClick={() => { }} onDownloadClick={() => { }} showActions={false} />
@@ -315,6 +306,12 @@ export default function AdminDashboardPage() {
               </p>
             </div>
             
+            { isUserLoading ? (
+                 <div className="flex h-64 w-full items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            ) : (
+             <>
              {/* High-level Stats */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <Card className="glassmorphism">
@@ -416,7 +413,7 @@ export default function AdminDashboardPage() {
 
             <div className="grid gap-8 md:grid-cols-1">
                 {/* User Management Table */}
-                  {isAdmin && (
+                  {!isUserLoading && isAdmin && (
                     <Card className="glassmorphism">
                         <CardHeader className="flex flex-row items-center justify-between">
                             <div>
@@ -601,6 +598,8 @@ export default function AdminDashboardPage() {
                     </CardContent>
                 </Card>
             </div>
+            </>
+           )}
           </div>
         </main>
         <Footer />
