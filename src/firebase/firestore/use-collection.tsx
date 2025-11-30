@@ -1,4 +1,3 @@
-
 'use client';
 /**
  * @fileoverview `useCollection<T>` hook for real-time subscription to a Firestore collection or query.
