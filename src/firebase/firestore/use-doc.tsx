@@ -1,8 +1,9 @@
+
+'use client';
 import { useState, useEffect } from 'react';
 import { DocumentReference, onSnapshot, FirestoreError } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useMemoFirebase } from '../use-memo-firebase';
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
@@ -26,12 +27,12 @@ export interface UseDocResult<T> {
  * @returns {UseDocResult<T>} An object containing the document data, loading state, and error.
  */
 export function useDoc<T = any>(
-  memoizedDocRef: DocumentReference<T> | null
+  memoizedDocRef: (DocumentReference<T> & {__memo?: boolean}) | null
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
   // Validation must happen before any useState or useEffect calls.
-  if (memoizedDocRef && !(memoizedDocRef as any).__memo) {
+  if (memoizedDocRef && !memoizedDocRef.__memo) {
     throw new Error(
       `The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
     );
@@ -75,18 +76,15 @@ export function useDoc<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        // Handle permission errors
         const contextualError = new FirestorePermissionError({
-          operation: 'read',
+          operation: 'get',
           path: memoizedDocRef.path,
-          originalError: err,
         });
         
         setError(contextualError);
         setData(null);
         setIsLoading(false);
 
-        // trigger global error propagation
         errorEmitter.emit('permission-error', contextualError);
       }
     );
