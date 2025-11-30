@@ -81,26 +81,26 @@ export default function AdminPage() {
     const functions = getFunctions(app);
 
     const allUsersQuery = useMemoFirebase(() => {
-        if (isUserLoading || !isAdmin || !firestore) return null;
+        if (!isAdmin || !firestore) return null;
         return query(collection(firestore, 'users'), orderBy('createdAt', 'desc'), limit(50));
-    }, [firestore, isUserLoading, isAdmin]);
+    }, [firestore, isAdmin]);
 
     const { data: users, isLoading: isLoadingUsers } = useCollection<UserDoc>(allUsersQuery);
 
     const allDiscussionsQueryForCount = useMemoFirebase(() => {
-        if (isUserLoading || !firestore) return null;
+        if (!firestore) return null;
         return collection(firestore, 'discussions');
-    }, [firestore, isUserLoading]);
+    }, [firestore]);
 
     const allSymptomsQuery = useMemoFirebase(() => {
-        if (isUserLoading || !firestore) return null;
+        if (!firestore) return null;
         return collectionGroup(firestore, 'symptoms');
-    }, [firestore, isUserLoading]);
+    }, [firestore]);
     
     const allReportsQuery = useMemoFirebase(() => {
-        if (isUserLoading || (!isAdmin && !isModerator) || !firestore) return null;
+        if ((!isAdmin && !isModerator) || !firestore) return null;
         return query(collectionGroup(firestore, 'reports'), orderBy('createdAt', 'desc'));
-    }, [firestore, isUserLoading, isAdmin, isModerator]);
+    }, [firestore, isAdmin, isModerator]);
 
 
     const { data: discussionsData, isLoading: isLoadingDiscussions } = useCollection(allDiscussionsQueryForCount);
@@ -228,7 +228,7 @@ export default function AdminPage() {
                                                     </Link>
                                                 </TableCell>
                                                 <TableCell><Badge variant="outline">{report.reason}</Badge></TableCell>
-                                                <TableCell>{report.createdAt ? format(new Date(report.createdAt), 'MMM d, yyyy') : 'N/A'}</TableCell>
+                                                <TableCell>{report.createdAt && !isNaN(new Date(report.createdAt).getTime()) ? format(new Date(report.createdAt), 'MMM d, yyyy') : 'N/A'}</TableCell>
                                                 <TableCell className="text-right space-x-2">
                                                      <Button variant="ghost" size="icon"><CheckCircle className="text-green-500" /></Button>
                                                      <Button variant="ghost" size="icon"><Trash2 className="text-red-500" /></Button>
@@ -317,3 +317,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
