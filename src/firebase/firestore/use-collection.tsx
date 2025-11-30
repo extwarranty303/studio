@@ -55,6 +55,7 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
+    // If the query isn't ready, set loading to false and clear data/errors.
     if (!memoizedQuery) {
       setIsLoading(false);
       setData(null);
@@ -62,8 +63,7 @@ export function useCollection<T = any>(
       return;
     }
     
-    // This is the critical new check.
-    // We get the path from the query object. If it includes 'undefined', it's an invalid query.
+    // Critical check: Ensure the path doesn't contain 'undefined'.
     const path = (memoizedQuery as any).path;
     if (path && path.includes('undefined')) {
         const pathError = new Error(`Invalid query: path contains undefined segment (${path})`);
@@ -73,6 +73,7 @@ export function useCollection<T = any>(
         return;
     }
 
+    // Start loading as we are about to attach the listener.
     setIsLoading(true);
 
     const unsubscribe = onSnapshot(
