@@ -18,11 +18,13 @@ export default function AuthPage() {
       await signInWithPopup(auth, provider);
       toast({ title: 'Signed in successfully!', description: 'Redirecting you to the app...' });
       router.push('/');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error signing in with Google: ', error);
+      // We are now going to show the user the REAL error message.
+      const description = error.message || 'There was a problem with your sign-in request.';
       toast({
         title: 'Uh oh! Something went wrong.',
-        description: 'There was a problem with your sign-in request.',
+        description: `Error: ${description}`,
         variant: 'destructive',
       });
     }
