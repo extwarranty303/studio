@@ -169,7 +169,7 @@ service cloud.firestore {
     }
     
     // ========================================================================
-    // == DISCUSSION FORUM RULES (REBUILT)
+    // == DISCUSSION FORUM RULES
     // ========================================================================
     
     match /discussions/{discussionId} {
