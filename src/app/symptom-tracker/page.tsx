@@ -260,7 +260,7 @@ export default function SymptomTrackerPage() {
                 <Button asChild>
                     <Link href="/symptom-tracker/report">
                         <FileText className="mr-2 h-4 w-4" />
-                        View Report
+                        Create Report
                     </Link>
                 </Button>
             </div>
