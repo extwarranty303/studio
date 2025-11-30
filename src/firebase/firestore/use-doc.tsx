@@ -41,6 +41,7 @@ export function useDoc<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
+    // If the doc ref is not ready, do nothing and wait.
     if (!memoizedDocRef) {
       setIsLoading(false);
       setData(null);
@@ -48,6 +49,7 @@ export function useDoc<T = any>(
       return;
     }
 
+    // Aggressively check for invalid paths before attempting to listen.
     if (memoizedDocRef.path && memoizedDocRef.path.includes('undefined')) {
       const pathError = new Error(
         `Invalid document reference: path contains undefined segment (${memoizedDocRef.path})`

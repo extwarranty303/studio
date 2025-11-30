@@ -161,7 +161,7 @@ export default function PostPage() {
             toast({ title: 'Post bookmarked!', description: "The author has been awarded 5 points." });
         }).catch((error) => {
             console.error("Failed to award points:", error);
-            // Optionally, revert the optimistic update and show an error
+            // Revert the optimistic update on failure and show an error
             setIsBookmarked(currentlyBookmarked);
             toast({ variant: "destructive", title: 'Error', description: "Could not save bookmark. Please try again." });
         });

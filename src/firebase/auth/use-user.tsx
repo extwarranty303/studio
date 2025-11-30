@@ -94,6 +94,7 @@ export function useUser(): UserAuthState {
   const isUserLoading = isAuthLoading || (user && (isProfileLoading || isClaimsLoading));
 
   useEffect(() => {
+    // Wait until all user loading is complete before evaluating redirects.
     if (isUserLoading) {
       return;
     }
@@ -102,22 +103,26 @@ export function useUser(): UserAuthState {
     const isOnboardingPath = pathname.startsWith('/onboarding');
     const isAdminPath = pathname.startsWith('/admin');
 
+    // If user is not logged in and not on a public page, redirect to auth.
     if (!user && !isPublicPath) {
       router.push('/auth');
       return;
     }
     
     if (user) {
+      // If user is logged in but hasn't onboarded, force them to onboarding.
       if (!hasCompletedOnboarding && !isOnboardingPath) {
         router.push('/onboarding');
         return;
       }
       
+      // If user is onboarded but tries to access auth or onboarding, redirect them to the home page.
       if (hasCompletedOnboarding && (isPublicPath || isOnboardingPath)) {
         router.push('/');
         return;
       }
 
+      // If a non-admin tries to access an admin page, redirect them home.
       if (!isAdmin && isAdminPath) {
         router.push('/');
         return;

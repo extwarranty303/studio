@@ -53,6 +53,7 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
+    // If the query is not ready, do nothing and wait.
     if (!memoizedQuery) {
       setIsLoading(false);
       setData(null);
@@ -60,6 +61,7 @@ export function useCollection<T = any>(
       return;
     }
     
+    // Aggressively check for invalid paths before attempting to listen.
     const path = (memoizedQuery as any).path;
     if (path && path.includes('undefined')) {
         const pathError = new Error(`Invalid query: path contains undefined segment (${path})`);
