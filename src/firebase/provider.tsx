@@ -139,19 +139,3 @@ export const useStorage = (): FirebaseStorage => {
     const { storage } = useFirebase();
     return storage;
 }
-
-export function useMemoFirebase<T>(factory: () => T, deps: React.DependencyList): T {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const memoized = useMemo(factory, deps);
-  
-  if (memoized && typeof memoized === 'object') {
-    Object.defineProperty(memoized, '__memo', {
-      value: true,
-      writable: false,
-      enumerable: false,
-      configurable: true, 
-    });
-  }
-  
-  return memoized;
-}
