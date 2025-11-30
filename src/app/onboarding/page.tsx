@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { useFirebase, useUser } from '@/firebase';
-import { doc, getDoc, runTransaction } from 'firebase/firestore';
+import { doc, runTransaction } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
