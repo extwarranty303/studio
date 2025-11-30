@@ -1,14 +1,14 @@
+
 'use client';
 
 import { useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions } from 'firebase/functions';
 import {
   collection,
   query,
   orderBy,
   collectionGroup,
   limit,
-  startAfter,
   getDocs,
   DocumentSnapshot,
 } from 'firebase/firestore';
@@ -20,7 +20,6 @@ import {
   Activity,
   Download,
   ShieldAlert,
-  FileText,
   CheckCircle,
   Trash2,
   KeyRound,
@@ -42,17 +41,6 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Footer } from '@/components/app/footer';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 
 interface UserDoc {
   id: string;
@@ -85,7 +73,7 @@ interface ReportDoc {
 
 export default function AdminPage() {
     const { firestore, app } = useFirebase();
-    const { user, isUserLoading, isAdmin, isModerator } = useUser();
+    const { isUserLoading, isAdmin, isModerator } = useUser();
     const { toast } = useToast();
 
     const [lastVisibleUser, setLastVisibleUser] = useState<DocumentSnapshot | null>(null);
@@ -93,24 +81,24 @@ export default function AdminPage() {
     const functions = getFunctions(app);
 
     const allUsersQuery = useMemoFirebase(() => {
-        if (!firestore || isUserLoading || !isAdmin) return null;
+        if (isUserLoading || !isAdmin || !firestore) return null;
         return query(collection(firestore, 'users'), orderBy('createdAt', 'desc'), limit(50));
     }, [firestore, isUserLoading, isAdmin]);
 
     const { data: users, isLoading: isLoadingUsers } = useCollection<UserDoc>(allUsersQuery);
 
     const allDiscussionsQueryForCount = useMemoFirebase(() => {
-        if (!firestore || isUserLoading) return null;
+        if (isUserLoading || !firestore) return null;
         return collection(firestore, 'discussions');
     }, [firestore, isUserLoading]);
 
     const allSymptomsQuery = useMemoFirebase(() => {
-        if (!firestore || isUserLoading) return null;
+        if (isUserLoading || !firestore) return null;
         return collectionGroup(firestore, 'symptoms');
     }, [firestore, isUserLoading]);
     
     const allReportsQuery = useMemoFirebase(() => {
-        if (!firestore || isUserLoading || (!isAdmin && !isModerator)) return null;
+        if (isUserLoading || (!isAdmin && !isModerator) || !firestore) return null;
         return query(collectionGroup(firestore, 'reports'), orderBy('createdAt', 'desc'));
     }, [firestore, isUserLoading, isAdmin, isModerator]);
 
@@ -131,7 +119,7 @@ export default function AdminPage() {
             return;
         }
         const headers = Object.keys(data[0]).join(',');
-        const rows = data.map(row => Object.values(row).map(val => `"${val}"`).join(','));
+        const rows = data.map(row => Object.values(row).map(val => `"${String(val ?? '').replace(/"/g, '""')}`).join(','));
         const csvContent = [headers, ...rows].join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
@@ -172,14 +160,7 @@ export default function AdminPage() {
                     <p className="text-muted-foreground">Manage users, content, and view site analytics.</p>
                 </div>
 
-                {isUserLoading ? (
-                  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                      <Card><CardHeader><CardTitle>Loading...</CardTitle></CardHeader></Card>
-                      <Card><CardHeader><CardTitle>Loading...</CardTitle></CardHeader></Card>
-                      <Card><CardHeader><CardTitle>Loading...</CardTitle></CardHeader></Card>
-                  </div>
-                ) : (
-                  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Total Users</CardTitle>
@@ -211,7 +192,6 @@ export default function AdminPage() {
                         </CardContent>
                     </Card>
                 </div>
-                )}
 
 
                 <div className="grid gap-8 lg:grid-cols-2">
@@ -248,7 +228,7 @@ export default function AdminPage() {
                                                     </Link>
                                                 </TableCell>
                                                 <TableCell><Badge variant="outline">{report.reason}</Badge></TableCell>
-                                                <TableCell>{format(new Date(report.createdAt), 'MMM d, yyyy')}</TableCell>
+                                                <TableCell>{report.createdAt ? format(new Date(report.createdAt), 'MMM d, yyyy') : 'N/A'}</TableCell>
                                                 <TableCell className="text-right space-x-2">
                                                      <Button variant="ghost" size="icon"><CheckCircle className="text-green-500" /></Button>
                                                      <Button variant="ghost" size="icon"><Trash2 className="text-red-500" /></Button>
@@ -311,7 +291,7 @@ export default function AdminPage() {
                                                             variant="outline" 
                                                             size="sm"
                                                             onClick={() => handleMakeModerator(user.id)}
-                                                            disabled={user.roles?.moderator}
+                                                            disabled={!!user.roles?.moderator}
                                                         >
                                                             <KeyRound className="mr-2 h-4 w-4"/>
                                                             {user.roles?.moderator ? 'Is Moderator' : 'Make Moderator'}
