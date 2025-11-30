@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState, useTransition, useRef, useMemo } from 'react';
@@ -465,10 +466,10 @@ export default function SymptomReportPage() {
             <div id="printable-area" className="max-w-4xl mx-auto bg-card p-6 sm:p-10 rounded-lg shadow-md border print:shadow-none print:border-none print:p-0 print:bg-transparent">
             
             <div className="mb-12 flex flex-col items-center">
-                <Logo width={354.6} height={71.1} />
-                <div className="text-center mt-4">
-                    <h2 className="text-3xl font-bold text-foreground">Symptom History Report</h2>
-                    <p className="text-muted-foreground text-lg">
+                <Logo width={(354.6 * 2) * 1.5} height={(71.1 * 2) * 1.5} />
+                <div className="text-center mt-8">
+                    <h2 className="text-4xl font-bold text-foreground">Symptom History Report</h2>
+                    <p className="text-muted-foreground text-2xl">
                         Analysis for: {displayName}
                     </p>
                 </div>
@@ -606,4 +607,5 @@ export default function SymptomReportPage() {
     </>
   );
 }
+
 
