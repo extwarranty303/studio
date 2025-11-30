@@ -20,6 +20,8 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { useMemoFirebase } from '@/firebase/use-memo-firebase';
+
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
@@ -47,9 +49,11 @@ export function useDoc<T = any>(
   const [isLoading, setIsLoading] = useState<boolean>(true); // Default to true
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
+  const memoizedRef = useMemoFirebase(() => memoizedDocRef, [memoizedDocRef]);
+
   useEffect(() => {
     // If the reference isn't ready, set loading to false and wait.
-    if (!memoizedDocRef) {
+    if (!memoizedRef) {
       setIsLoading(false);
       setData(null);
       setError(null);
@@ -57,10 +61,10 @@ export function useDoc<T = any>(
     }
 
     // Check for an invalid path before subscribing.
-    if (memoizedDocRef.path && memoizedDocRef.path.includes('undefined')) {
+    if (memoizedRef.path && memoizedRef.path.includes('undefined')) {
       setIsLoading(false);
       setData(null);
-      setError(new Error(`Invalid document reference: path contains undefined segment (${memoizedDocRef.path})`));
+      setError(new Error(`Invalid document reference: path contains undefined segment (${memoizedRef.path})`));
       return;
     }
 
@@ -69,7 +73,7 @@ export function useDoc<T = any>(
     setError(null);
 
     const unsubscribe = onSnapshot(
-      memoizedDocRef,
+      memoizedRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
           setData({ ...(snapshot.data() as T), id: snapshot.id });
@@ -82,7 +86,7 @@ export function useDoc<T = any>(
       async (err: FirestoreError) => {
         const contextualError = new FirestorePermissionError({
           operation: 'get',
-          path: memoizedDocRef.path,
+          path: memoizedRef.path,
         });
 
         setError(contextualError);
@@ -96,12 +100,12 @@ export function useDoc<T = any>(
 
     // Cleanup function to unsubscribe on component unmount.
     return () => unsubscribe();
-  }, [memoizedDocRef]);
+  }, [memoizedRef]);
   
   // Developer guardrail: Enforce use of useMemoFirebase.
-  if (memoizedDocRef && !memoizedDocRef.__memo) {
+  if (memoizedRef && !memoizedRef.__memo) {
     throw new Error(
-      `The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
+      `The document reference for path "${memoizedRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
     );
   }
 

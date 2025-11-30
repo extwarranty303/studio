@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -434,7 +435,7 @@ export default function SymptomTrackerPage() {
                                 )}
                               </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0 glassmorphism">
+                            <PopoverContent className="w-auto p-0">
                               <Calendar
                                 mode="single"
                                 selected={field.value}

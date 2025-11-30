@@ -1,3 +1,4 @@
+
 'use client';
 /**
  * @fileoverview `useCollection<T>` hook for real-time subscription to a Firestore collection or query.
@@ -20,6 +21,8 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { useMemoFirebase } from '@/firebase/use-memo-firebase';
+
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -50,10 +53,12 @@ export function useCollection<T = any>(
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true); // Default to true
   const [error, setError] = useState<FirestoreError | Error | null>(null);
+  
+  const memoizedQuery = useMemoFirebase(() => memoizedTargetRefOrQuery, [memoizedTargetRefOrQuery]);
 
   useEffect(() => {
     // If the query isn't ready yet, set loading to false and wait.
-    if (!memoizedTargetRefOrQuery) {
+    if (!memoizedQuery) {
       setIsLoading(false); 
       setData(null);
       setError(null);
@@ -61,7 +66,7 @@ export function useCollection<T = any>(
     }
     
     // Check for invalid path before attempting to subscribe.
-    const path = (memoizedTargetRefOrQuery as any).path;
+    const path = (memoizedQuery as any).path;
     if (path && path.includes('undefined')) {
       setIsLoading(false);
       setData(null);
@@ -75,7 +80,7 @@ export function useCollection<T = any>(
     setError(null);
 
     const unsubscribe = onSnapshot(
-      memoizedTargetRefOrQuery,
+      memoizedQuery,
       (snapshot: QuerySnapshot<DocumentData>) => {
         const results: ResultItemType[] = snapshot.docs.map(doc => ({
           ...(doc.data() as T),
@@ -87,10 +92,10 @@ export function useCollection<T = any>(
       },
       async (err: FirestoreError) => {
         // Determine path for error message, handling collection group queries.
-        const isCollectionGroupQuery = !!(memoizedTargetRefOrQuery as any)._query?.collectionId;
+        const isCollectionGroupQuery = !!(memoizedQuery as any)._query?.collectionId;
         const pathForError = isCollectionGroupQuery
-          ? `Collection Group: ${(memoizedTargetRefOrQuery as any)._query.collectionId}`
-          : (memoizedTargetRefOrQuery as any).path;
+          ? `Collection Group: ${(memoizedQuery as any)._query.collectionId}`
+          : (memoizedQuery as any).path;
         
         const contextualError = new FirestorePermissionError({
           operation: 'list',
@@ -108,20 +113,20 @@ export function useCollection<T = any>(
 
     // Cleanup function to unsubscribe from the listener on component unmount.
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery]);
+  }, [memoizedQuery]);
 
   // Developer guardrail: Enforce use of useMemoFirebase to prevent bugs.
-  if (memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
-    const isStandardQuery = !!(memoizedTargetRefOrQuery as any).path;
+  if (memoizedQuery && !memoizedQuery.__memo) {
+    const isStandardQuery = !!(memoizedQuery as any).path;
     if (isStandardQuery) {
       throw new Error(
-        `The query for path "${(memoizedTargetRefOrQuery as any).path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
+        `The query for path "${(memoizedQuery as any).path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
       );
     } else {
       // For complex queries without a simple path, warn the developer.
       console.warn(
         'A query was passed to useCollection without being wrapped in useMemoFirebase. This can lead to infinite render loops. Query:',
-        memoizedTargetRefOrQuery
+        memoizedQuery
       );
     }
   }
