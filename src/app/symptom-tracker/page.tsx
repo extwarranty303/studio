@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -15,8 +15,8 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { format } from 'date-fns';
-import { Calendar as CalendarIcon, Loader2, FileText, AlertTriangle, Trash2 } from 'lucide-react';
+import { format, formatDistanceToNow } from 'date-fns';
+import { Calendar as CalendarIcon, Loader2, FileText, AlertTriangle, Trash2, Sparkles, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 
 import { AppHeader } from '@/components/app/header';
@@ -67,7 +67,8 @@ import { cn } from '@/lib/utils';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Footer } from '@/components/app/footer';
-
+import { findRelevantDiscussions } from '@/ai/flows/ai-find-relevant-discussions';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /**
  * @fileoverview This page allows users to track their symptoms over time.
@@ -94,13 +95,113 @@ type SymptomFormValues = z.infer<typeof symptomSchema>;
  */
 export type SymptomData = SymptomFormValues & { id: string; userId: string, createdAt: string, date: string };
 
+// Discussion Post type for fetching and suggestions.
+interface DiscussionPost {
+  id: string;
+  title: string;
+  content: string;
+  username: string;
+  createdAt: string;
+}
+
+/**
+ * An AI-powered component that suggests relevant discussions based on symptom data.
+ */
+function SuggestedDiscussions({ symptoms }: { symptoms: SymptomData[] | null }) {
+    const { firestore } = useFirebase();
+    const [isThinking, startTransition] = useTransition();
+    const [suggestedPosts, setSuggestedPosts] = useState<DiscussionPost[]>([]);
+
+    // 1. Get all discussion posts
+    const allPostsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'discussions');
+    }, [firestore]);
+    const { data: allPosts, isLoading: isLoadingPosts } = useCollection<DiscussionPost>(allPostsQuery);
+
+    // 2. Run the AI flow when symptoms or posts change
+    useMemo(() => {
+        if (!symptoms || symptoms.length === 0 || !allPosts || allPosts.length === 0) {
+            setSuggestedPosts([]); // Clear suggestions if no data
+            return;
+        }
+
+        startTransition(async () => {
+            try {
+                // Find the most frequent symptoms
+                const symptomCounts: { [key: string]: number } = {};
+                symptoms.forEach(s => {
+                    symptomCounts[s.symptom] = (symptomCounts[s.symptom] || 0) + 1;
+                });
+                const topSymptoms = Object.entries(symptomCounts)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 3) // Take top 3 symptoms
+                    .map(entry => entry[0]);
+                
+                if (topSymptoms.length === 0) return;
+
+                const result = await findRelevantDiscussions({
+                    symptoms: topSymptoms,
+                    posts: allPosts.map(p => ({ id: p.id, title: p.title, content: p.content })),
+                });
+
+                const relevantPosts = result.relevantPostIds
+                  .map(id => allPosts.find(p => p.id === id))
+                  .filter((p): p is DiscussionPost => !!p);
+                
+                setSuggestedPosts(relevantPosts);
+            } catch (error) {
+                console.error("Failed to get AI-suggested discussions:", error);
+            }
+        });
+    }, [symptoms, allPosts]);
+
+    if (isLoadingPosts || isThinking) {
+        return (
+             <Card className="glassmorphism">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-primary"><Sparkles /> Suggested Discussions</CardTitle>
+                    <CardDescription>Finding discussions relevant to your symptoms...</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </CardContent>
+            </Card>
+        );
+    }
+    
+    if (!isThinking && suggestedPosts.length === 0) {
+        return null; // Don't show the card if there are no suggestions after thinking
+    }
+
+    return (
+        <Card className="glassmorphism">
+             <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-primary"><Sparkles /> Suggested Discussions</CardTitle>
+                <CardDescription>Based on your logged symptoms, you might find these posts helpful.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-2">
+                    {suggestedPosts.map(post => (
+                        <Link key={post.id} href={`/discussions/post/${post.id}`}>
+                            <div className="p-3 hover:bg-accent/50 rounded-md transition-colors border">
+                                <p className="font-semibold text-primary truncate">{post.title}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Posted by {post.username} • {formatDistanceToNow(new Date(post.createdAt), { addSuffix: true })}
+                                </p>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
 
 /**
  * The main component for the Symptom Tracker page.
- * It handles user authentication, data fetching for symptoms, form submission
- * for new symptoms, data deletion, and rendering the complete UI.
- *
- * @returns {React.ReactElement} The rendered symptom tracker page.
  */
 export default function SymptomTrackerPage() {
   const { toast } = useToast();
@@ -140,8 +241,6 @@ export default function SymptomTrackerPage() {
 
   /**
    * Handles the form submission to log a new symptom.
-   * It creates a new document in the user's `symptoms` subcollection in Firestore.
-   * @param {SymptomFormValues} values - The validated form values.
    */
   const onSubmit = (values: SymptomFormValues) => {
     if (!user || !firestore) {
@@ -181,7 +280,6 @@ export default function SymptomTrackerPage() {
 
   /**
    * Handles the deletion of all symptom data for the current user after confirmation.
-   * This is an irreversible action.
    */
   const handleDeleteAllSymptoms = () => {
     if (!user || !firestore) {
@@ -269,7 +367,7 @@ export default function SymptomTrackerPage() {
 
 
           <div className="grid lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 space-y-8">
               <Card className="glassmorphism">
                 <CardHeader>
                   <CardTitle>Recent Symptom History</CardTitle>
@@ -328,6 +426,7 @@ export default function SymptomTrackerPage() {
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
+              <SuggestedDiscussions symptoms={symptoms} />
             </div>
 
             <div>
