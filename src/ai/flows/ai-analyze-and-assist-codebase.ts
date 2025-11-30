@@ -9,7 +9,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {z} from 'zod';
 
 const AnalyzeAndAssistCodebaseInputSchema = z.object({
   codebase: z.string().describe('The entire codebase as a single string.'),

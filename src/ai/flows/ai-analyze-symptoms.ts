@@ -8,7 +8,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {z} from 'zod';
 
 // Defines the shape of a single symptom entry for the AI prompt
 const SymptomEntrySchema = z.object({

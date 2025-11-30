@@ -8,7 +8,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {z} from 'zod';
 
 const GenerateDoctorQuestionsInputSchema = z.object({
   analysis: z.string().describe("The AI-generated analysis of the user's symptoms and/or medical reports."),
