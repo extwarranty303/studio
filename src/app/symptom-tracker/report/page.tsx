@@ -603,6 +603,3 @@ export default function SymptomReportPage() {
     </>
   );
 }
-
-
-
