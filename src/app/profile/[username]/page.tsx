@@ -8,11 +8,13 @@ import {
   where,
   limit,
   orderBy,
+  getCountFromServer,
 } from 'firebase/firestore';
-import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirebase, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { Loader2, AlertTriangle, User, Calendar, Award, MessageSquare, Bookmark, MapPin, Smile, BookUser, Activity } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 import { AppHeader } from '@/components/app/header';
 import { Footer } from '@/components/app/footer';
@@ -41,41 +43,33 @@ interface DiscussionPost {
   createdAt: string;
 }
 
-interface SymptomDoc {
-    id: string;
-}
-
 interface BookmarkDoc {
     id: string;
     postId: string;
     createdAt: string;
+    title: string; 
 }
+
 
 // Fetch the post details for a given bookmark
 function BookmarkedPost({ bookmark }: { bookmark: BookmarkDoc }) {
     const { firestore } = useFirebase();
     const postRef = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'discussions');
-    }, [firestore]);
+        return doc(firestore, 'discussions', bookmark.postId);
+    }, [firestore, bookmark.postId]);
 
-    const postQuery = useMemoFirebase(() => {
-        if (!postRef) return null;
-        return query(postRef, where('__name__', '==', bookmark.postId), limit(1));
-    }, [postRef, bookmark.postId]);
-
-    const { data: post, isLoading } = useCollection<DiscussionPost>(postQuery);
+    const { data: postData, isLoading } = useDoc<DiscussionPost>(postRef);
     
-    if (isLoading || !post || post.length === 0) {
+    if (isLoading || !postData) {
         return (
-            <div className="text-sm p-3 hover:bg-accent/50 rounded-md transition-colors">
-                Loading bookmark...
+            <div className="text-sm p-3 hover:bg-accent/50 rounded-md transition-colors animate-pulse">
+                <div className="h-4 bg-muted rounded w-3/4"></div>
+                <div className="h-3 bg-muted rounded w-1/2 mt-2"></div>
             </div>
         );
     }
     
-    const postData = post[0];
-
     return (
         <Link href={`/discussions/post/${postData.id}`}>
             <div className="p-3 hover:bg-accent/50 rounded-md transition-colors">
@@ -93,6 +87,9 @@ export default function ProfilePage() {
   const { firestore } = useFirebase();
   const params = useParams();
   const username = params.username as string;
+  
+  const [counts, setCounts] = useState({ posts: 0, symptoms: 0, bookmarks: 0 });
+  const [isLoadingCounts, setIsLoadingCounts] = useState(true);
 
   // Query for the user profile based on username
   const usersCollectionRef = useMemoFirebase(() => {
@@ -110,35 +107,51 @@ export default function ProfilePage() {
   
   const userProfile = userProfiles?.[0];
 
-  // Query for all of the user's posts to get a count
-  const allPostsQuery = useMemoFirebase(() => {
-    if (!firestore || !userProfile) return null;
-    return query(
-      collection(firestore, 'discussions'),
-      where('userId', '==', userProfile.id)
-    );
-  }, [firestore, userProfile]);
+  useEffect(() => {
+    if (!userProfile || !firestore) return;
+
+    const fetchCounts = async () => {
+      setIsLoadingCounts(true);
+      try {
+        const postsQuery = query(collection(firestore, 'discussions'), where('userId', '==', userProfile.id));
+        const symptomsQuery = collection(firestore, 'users', userProfile.id, 'symptoms');
+        const bookmarksQuery = collection(firestore, 'users', userProfile.id, 'bookmarks');
+        
+        const [postsSnapshot, symptomsSnapshot, bookmarksSnapshot] = await Promise.all([
+          getCountFromServer(postsQuery),
+          getCountFromServer(symptomsQuery),
+          getCountFromServer(bookmarksQuery),
+        ]);
+        
+        setCounts({
+          posts: postsSnapshot.data().count,
+          symptoms: symptomsSnapshot.data().count,
+          bookmarks: bookmarksSnapshot.data().count,
+        });
+
+      } catch (error) {
+        console.error("Error fetching counts:", error);
+      } finally {
+        setIsLoadingCounts(false);
+      }
+    };
+
+    fetchCounts();
+  }, [userProfile, firestore]);
+
 
   // Query for the user's recent posts (limited)
   const recentPostsQuery = useMemoFirebase(() => {
-    if (!allPostsQuery) return null;
+    if (!firestore || !userProfile) return null;
     return query(
-      allPostsQuery,
+      collection(firestore, 'discussions'),
+      where('userId', '==', userProfile.id),
       orderBy('createdAt', 'desc'),
       limit(5)
     );
-  }, [allPostsQuery]);
-
-  // Query for all of the user's logged symptoms to get a count
-  const allSymptomsQuery = useMemoFirebase(() => {
-      if (!firestore || !userProfile) return null;
-      return collection(firestore, 'users', userProfile.id, 'symptoms');
   }, [firestore, userProfile]);
 
-  const { data: allPosts, isLoading: isLoadingAllPosts } = useCollection<DiscussionPost>(allPostsQuery);
   const { data: recentPosts, isLoading: isLoadingRecentPosts } = useCollection<DiscussionPost>(recentPostsQuery);
-  const { data: allSymptoms, isLoading: isLoadingAllSymptoms } = useCollection<SymptomDoc>(allSymptomsQuery);
-
 
   // Query for the user's bookmarks
   const bookmarksQuery = useMemoFirebase(() => {
@@ -181,6 +194,7 @@ export default function ProfilePage() {
   }
 
   const userInitial = userProfile.username ? userProfile.username.charAt(0).toUpperCase() : '?';
+  const fullName = userProfile.firstName && userProfile.lastName ? `${userProfile.firstName} ${userProfile.lastName}` : null;
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
@@ -195,11 +209,8 @@ export default function ProfilePage() {
                 </Avatar>
                 <div>
                     <h1 className="text-4xl font-bold tracking-tight">{userProfile.username}</h1>
+                     {fullName && <p className="text-lg text-muted-foreground">{fullName}</p>}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                            <Smile className="h-4 w-4" />
-                            <span>{userProfile.firstName && userProfile.lastName ? `${userProfile.firstName} ${userProfile.lastName}` : 'Name not set'}</span>
-                        </div>
                         <div className="flex items-center gap-1">
                             <MapPin className="h-4 w-4" />
                             <span>{userProfile.city && userProfile.state ? `${userProfile.city}, ${userProfile.state}` : 'Location not set'}</span>
@@ -229,7 +240,7 @@ export default function ProfilePage() {
                         <MessageSquare className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{isLoadingAllPosts ? <Loader2 className="animate-spin h-6 w-6"/> : allPosts?.length ?? 0}</div>
+                        <div className="text-2xl font-bold">{isLoadingCounts ? <Loader2 className="animate-spin h-6 w-6"/> : counts.posts}</div>
                     </CardContent>
                 </Card>
                  <Card className="glassmorphism">
@@ -238,7 +249,7 @@ export default function ProfilePage() {
                         <Activity className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{isLoadingAllSymptoms ? <Loader2 className="animate-spin h-6 w-6"/> : allSymptoms?.length ?? 0}</div>
+                        <div className="text-2xl font-bold">{isLoadingCounts ? <Loader2 className="animate-spin h-6 w-6"/> : counts.symptoms}</div>
                     </CardContent>
                 </Card>
                  <Card className="glassmorphism">
@@ -247,7 +258,7 @@ export default function ProfilePage() {
                         <Bookmark className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{isLoadingBookmarks ? <Loader2 className="animate-spin h-6 w-6"/> : bookmarks?.length ?? 0}</div>
+                        <div className="text-2xl font-bold">{isLoadingCounts ? <Loader2 className="animate-spin h-6 w-6"/> : counts.bookmarks}</div>
                     </CardContent>
                 </Card>
             </div>
