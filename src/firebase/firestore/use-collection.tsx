@@ -62,6 +62,8 @@ export function useCollection<T = any>(
       return;
     }
     
+    // This is the critical new check.
+    // We get the path from the query object. If it includes 'undefined', it's an invalid query.
     const path = (memoizedQuery as any).path;
     if (path && path.includes('undefined')) {
         const pathError = new Error(`Invalid query: path contains undefined segment (${path})`);
