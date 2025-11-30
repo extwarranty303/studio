@@ -185,7 +185,7 @@ service cloud.firestore {
                     
       // UPDATE, DELETE: Only the user who created the post, an admin, or a
       // moderator can update or delete it.
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+      allow update, delete: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin() || isModerator());
 
       // --- Post Report Rules (Nested Subcollection) ---
       match /reports/{reportId} {
@@ -195,7 +195,7 @@ service cloud.firestore {
         
         // READ, DELETE: Only Admins and Moderators can read or delete reports.
         // LIST is also restricted to prevent leaking report data to regular users.
-        allow read, list, delete: if isAdmin() || isModerator();
+        allow read, list, delete: if isSignedIn() && (isAdmin() || isModerator());
         
         // UPDATE: Reports cannot be modified once created.
         allow update: if false;
