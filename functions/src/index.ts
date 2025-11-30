@@ -4,7 +4,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
 import { logger } from "firebase-functions/v2";
 import { googleAI } from '@genkit-ai/google-genai';
-import { genkit } from 'genkit';
+import { genkit } from '@genkit-ai/core';
 import { z } from 'zod';
 
 export * from './users';
