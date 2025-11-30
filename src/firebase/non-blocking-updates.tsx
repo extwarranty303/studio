@@ -21,7 +21,7 @@ import {FirestorePermissionError} from '@/firebase/errors';
  */
 export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options?: SetOptions) {
   setDoc(docRef, data, options || {}).catch(async (error) => {
-    const contextualError = new FirestorePermissionError({
+    const contextualError = await new FirestorePermissionError({
       path: docRef.path,
       operation: options && 'merge' in options ? 'update' : 'create',
       requestResourceData: data,
@@ -40,7 +40,7 @@ export function setDocumentNonBlocking(docRef: DocumentReference, data: any, opt
 export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
   const promise = addDoc(colRef, data)
     .catch(async (error) => {
-      const contextualError = new FirestorePermissionError({
+      const contextualError = await new FirestorePermissionError({
         path: colRef.path,
         operation: 'create',
         requestResourceData: data,
@@ -60,7 +60,7 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
 export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) {
   updateDoc(docRef, data)
     .catch(async (error) => {
-      const contextualError = new FirestorePermissionError({
+      const contextualError = await new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
         requestResourceData: data,
@@ -77,7 +77,7 @@ export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) 
 export function deleteDocumentNonBlocking(docRef: DocumentReference) {
   deleteDoc(docRef)
     .catch(async (error) => {
-      const contextualError = new FirestorePermissionError({
+      const contextualError = await new FirestorePermissionError({
         path: docRef.path,
         operation: 'delete',
       });
@@ -105,7 +105,7 @@ export function deleteCollectionNonBlocking(collectionRef: CollectionReference) 
         .catch(async (error) => {
             // Differentiate between read error (getDocs) and write error (commit)
             const isReadError = !('docs' in error); // Simple check, might need refinement
-            const contextualError = new FirestorePermissionError({
+            const contextualError = await new FirestorePermissionError({
                 path: collectionRef.path,
                 // If we fail at getDocs, it's a 'list' op. If we fail at commit, it's a 'delete' op.
                 operation: isReadError ? 'list' : 'delete',

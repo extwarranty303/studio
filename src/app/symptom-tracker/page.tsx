@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -222,7 +223,7 @@ export default function SymptomTrackerPage() {
     })).reverse() ?? []
 
   return (
-    <div className="flex flex-col h-screen bg-background text-foreground font-body">
+    <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
       <AppHeader onUploadClick={() => {}} onDownloadClick={() => {}} showActions={false} />
       <main className="flex-1 overflow-y-auto p-4 md:p-6">
         <div className="max-w-7xl mx-auto grid gap-8">
@@ -434,7 +435,7 @@ export default function SymptomTrackerPage() {
                                 )}
                               </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0 glassmorphism">
+                            <PopoverContent className="w-auto p-0">
                               <Calendar
                                 mode="single"
                                 selected={field.value}
