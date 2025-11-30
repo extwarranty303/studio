@@ -168,33 +168,36 @@ service cloud.firestore {
       }
     }
     
-    // ------------------------------------------------------------------------
-    // Discussion Post Rules
-    // ------------------------------------------------------------------------
-    /**
-     * @description Publicly readable discussion forum posts.
-     * @path /discussions/{discussionId}
-     * @allow (read) Any authenticated user can read all posts.
-     * @allow (create) Any authenticated user can create a post with a valid category.
-     * @allow (update, delete) Only the user who created the post can update or delete it.
-     */
+    // ========================================================================
+    // == DISCUSSION FORUM RULES (REBUILT)
+    // ========================================================================
+    
     match /discussions/{discussionId} {
+      // READ: Any authenticated user can read any post.
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.category is string && request.resource.data.category.size() > 0;
-      // Owners can update/delete their own posts. Admins/Moderators can update/delete any post.
+      
+      // CREATE: An authenticated user can create a post, but only if they correctly
+      // assign their own user ID to the post. The category must be a non-empty string.
+      allow create: if isSignedIn() 
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.category is string 
+                    && request.resource.data.category.size() > 0;
+                    
+      // UPDATE, DELETE: Only the user who created the post, an admin, or a
+      // moderator can update or delete it.
       allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
 
-      // --------------------------------------------------------------------
-      // Post Report Rules (Nested under Discussion)
-      // --------------------------------------------------------------------
+      // --- Post Report Rules (Nested Subcollection) ---
       match /reports/{reportId} {
-        // Any signed-in user can create a report, but only for themselves.
+        // CREATE: Any authenticated user can create a report, but they must
+        // be reporting on their own behalf.
         allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
-        // Only Admins and Moderators can read or delete reports.
-        allow read, delete: if isAdmin() || isModerator();
-        // Admins and moderators can list all reports
-        allow list: if isAdmin() || isModerator();
-        // Nobody can update a report.
+        
+        // READ, DELETE: Only Admins and Moderators can read or delete reports.
+        // LIST is also restricted to prevent leaking report data to regular users.
+        allow read, list, delete: if isAdmin() || isModerator();
+        
+        // UPDATE: Reports cannot be modified once created.
         allow update: if false;
       }
     }
