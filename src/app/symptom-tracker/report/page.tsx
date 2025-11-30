@@ -455,7 +455,7 @@ export default function SymptomReportPage() {
             <Button variant="outline" onClick={() => router.back()}>
                 Back to Tracker
             </Button>
-            <Button onClick={() => window.print()} disabled={isLoading || !symptoms || symptoms.length === 0}>
+            <Button onClick={() => window.print()}>
                 <Printer className="mr-2 h-4 w-4" />
                 Print / Save as PDF
             </Button>
@@ -463,7 +463,7 @@ export default function SymptomReportPage() {
         </header>
 
         <main className="p-4 sm:p-8 flex-1">
-            <div id="printable-area" className="max-w-4xl mx-auto bg-card p-6 sm:p-10 rounded-lg shadow-md border print:shadow-none print:border-none print:p-0 print:bg-transparent">
+            <div id="printable-area" className="max-w-4xl mx-auto bg-card p-6 sm:p-10 rounded-lg shadow-md border print:!shadow-none print:!border-none print:p-0 print:bg-transparent">
             
             <div className="mb-12 flex flex-col items-center">
                 <Logo width={(354.6 * 2) * 1.5} height={(71.1 * 2) * 1.5} />
@@ -582,19 +582,15 @@ export default function SymptomReportPage() {
         @media print {
             body {
                 background-color: #fff !important;
-                color: #000 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
-            #app-container > *:not(#printable-area) {
+            #app-container > header {
                 display: none;
             }
             main, #printable-area {
                 padding: 0 !important;
                 margin: 0 !important;
-                border: none !important;
-                box-shadow: none !important;
-            }
-            .prose, .prose * {
-                color: #000 !important;
             }
             .page-break-before {
                 break-before: page;
@@ -607,5 +603,6 @@ export default function SymptomReportPage() {
     </>
   );
 }
+
 
 
