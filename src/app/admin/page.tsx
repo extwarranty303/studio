@@ -284,7 +284,7 @@ export default function AdminPage() {
                                                         {!user.roles?.admin && !user.roles?.moderator && <Badge variant="outline">User</Badge>}
                                                     </TableCell>
                                                     <TableCell>
-                                                        {user.createdAt ? format(new Date(user.createdAt), 'MMM d, yyyy') : 'N/A'}
+                                                        {user.createdAt && !isNaN(new Date(user.createdAt).getTime()) ? format(new Date(user.createdAt), 'MMM d, yyyy') : 'N/A'}
                                                     </TableCell>
                                                     <TableCell className="text-right space-x-2">
                                                         <Button 
