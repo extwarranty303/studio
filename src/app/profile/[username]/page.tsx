@@ -10,7 +10,7 @@ import {
   orderBy,
 } from 'firebase/firestore';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { Loader2, AlertTriangle, User, Calendar, Award, MessageSquare, Bookmark } from 'lucide-react';
+import { Loader2, AlertTriangle, User, Calendar, Award, MessageSquare, Bookmark, MapPin, Smile, BookUser, Activity } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
 
@@ -28,6 +28,10 @@ interface UserProfile {
   photoURL?: string;
   createdAt: string;
   points?: number;
+  firstName?: string;
+  lastName?: string;
+  city?: string;
+  state?: string;
 }
 
 interface DiscussionPost {
@@ -35,6 +39,10 @@ interface DiscussionPost {
   title: string;
   category: string;
   createdAt: string;
+}
+
+interface SymptomDoc {
+    id: string;
 }
 
 interface BookmarkDoc {
@@ -102,18 +110,35 @@ export default function ProfilePage() {
   
   const userProfile = userProfiles?.[0];
 
-  // Query for the user's recent posts
-  const postsQuery = useMemoFirebase(() => {
+  // Query for all of the user's posts to get a count
+  const allPostsQuery = useMemoFirebase(() => {
     if (!firestore || !userProfile) return null;
     return query(
       collection(firestore, 'discussions'),
-      where('userId', '==', userProfile.id),
-      orderBy('createdAt', 'desc'),
-      limit(10)
+      where('userId', '==', userProfile.id)
     );
   }, [firestore, userProfile]);
 
-  const { data: recentPosts, isLoading: isLoadingPosts } = useCollection<DiscussionPost>(postsQuery);
+  // Query for the user's recent posts (limited)
+  const recentPostsQuery = useMemoFirebase(() => {
+    if (!allPostsQuery) return null;
+    return query(
+      allPostsQuery,
+      orderBy('createdAt', 'desc'),
+      limit(5)
+    );
+  }, [allPostsQuery]);
+
+  // Query for all of the user's logged symptoms to get a count
+  const allSymptomsQuery = useMemoFirebase(() => {
+      if (!firestore || !userProfile) return null;
+      return collection(firestore, 'users', userProfile.id, 'symptoms');
+  }, [firestore, userProfile]);
+
+  const { data: allPosts, isLoading: isLoadingAllPosts } = useCollection<DiscussionPost>(allPostsQuery);
+  const { data: recentPosts, isLoading: isLoadingRecentPosts } = useCollection<DiscussionPost>(recentPostsQuery);
+  const { data: allSymptoms, isLoading: isLoadingAllSymptoms } = useCollection<SymptomDoc>(allSymptomsQuery);
+
 
   // Query for the user's bookmarks
   const bookmarksQuery = useMemoFirebase(() => {
@@ -121,7 +146,7 @@ export default function ProfilePage() {
       return query(
           collection(firestore, 'users', userProfile.id, 'bookmarks'),
           orderBy('createdAt', 'desc'),
-          limit(10)
+          limit(5)
       );
   }, [firestore, userProfile]);
 
@@ -170,29 +195,72 @@ export default function ProfilePage() {
                 </Avatar>
                 <div>
                     <h1 className="text-4xl font-bold tracking-tight">{userProfile.username}</h1>
-                    <p className="text-muted-foreground">{userProfile.email}</p>
-                    <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-muted-foreground">
                         <div className="flex items-center gap-1">
-                            <Calendar className="h-4 w-4" />
-                            <span>Joined {format(new Date(userProfile.createdAt), 'MMMM yyyy')}</span>
+                            <Smile className="h-4 w-4" />
+                            <span>{userProfile.firstName && userProfile.lastName ? `${userProfile.firstName} ${userProfile.lastName}` : 'Name not set'}</span>
                         </div>
                         <div className="flex items-center gap-1">
-                            <Award className="h-4 w-4" />
-                            <span>{userProfile.points ?? 0} Community Points</span>
+                            <MapPin className="h-4 w-4" />
+                            <span>{userProfile.city && userProfile.state ? `${userProfile.city}, ${userProfile.state}` : 'Location not set'}</span>
+                        </div>
+                         <div className="flex items-center gap-1">
+                            <Calendar className="h-4 w-4" />
+                            <span>Joined {format(new Date(userProfile.createdAt), 'MMMM yyyy')}</span>
                         </div>
                     </div>
                 </div>
             </div>
 
+            {/* Stats */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card className="glassmorphism">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Community Points</CardTitle>
+                        <Award className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{userProfile.points ?? 0}</div>
+                    </CardContent>
+                </Card>
+                 <Card className="glassmorphism">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Discussion Posts</CardTitle>
+                        <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{isLoadingAllPosts ? <Loader2 className="animate-spin h-6 w-6"/> : allPosts?.length ?? 0}</div>
+                    </CardContent>
+                </Card>
+                 <Card className="glassmorphism">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Symptoms Logged</CardTitle>
+                        <Activity className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{isLoadingAllSymptoms ? <Loader2 className="animate-spin h-6 w-6"/> : allSymptoms?.length ?? 0}</div>
+                    </CardContent>
+                </Card>
+                 <Card className="glassmorphism">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Bookmarked Posts</CardTitle>
+                        <Bookmark className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{isLoadingBookmarks ? <Loader2 className="animate-spin h-6 w-6"/> : bookmarks?.length ?? 0}</div>
+                    </CardContent>
+                </Card>
+            </div>
+
             {/* Profile Content */}
             <div className="grid lg:grid-cols-2 gap-8">
-                <Card className="glassmorphism">
+                 <Card className="glassmorphism">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><MessageSquare /> Recent Posts</CardTitle>
                         <CardDescription>The latest discussions started by {userProfile.username}.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {isLoadingPosts ? (
+                        {isLoadingRecentPosts ? (
                              <div className="flex items-center justify-center p-4">
                                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
                             </div>
@@ -219,8 +287,8 @@ export default function ProfilePage() {
 
                 <Card className="glassmorphism">
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2"><Bookmark /> Bookmarked Posts</CardTitle>
-                         <CardDescription>Discussions {userProfile.username} has saved for later.</CardDescription>
+                        <CardTitle className="flex items-center gap-2"><Bookmark /> Recent Bookmarks</CardTitle>
+                         <CardDescription>Discussions {userProfile.username} has recently saved.</CardDescription>
                     </CardHeader>
                     <CardContent>
                          {isLoadingBookmarks ? (
@@ -248,3 +316,4 @@ export default function ProfilePage() {
   );
 }
 
+    
