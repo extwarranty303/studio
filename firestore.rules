@@ -176,8 +176,7 @@ service cloud.firestore {
       // Any authenticated user can read any discussion post.
       allow read: if isSignedIn();
       
-      // Allow create if the user is signed in and owns the new post.
-      // Also ensure the category is a non-empty string.
+      // Allow create if the user is signed in, owns the new post, and the category is valid.
       allow create: if isOwner(request.resource.data.userId)
                     && request.resource.data.category is string
                     && request.resource.data.category.size() > 0;
@@ -191,8 +190,7 @@ service cloud.firestore {
         // be reporting on their own behalf.
         allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
         
-        // Only Admins and Moderators can read or delete reports.
-        // LIST is also restricted to prevent leaking report data to regular users.
+        // Only Admins and Moderators can read, list, or delete reports.
         allow read, list, delete: if isSignedIn() && (isAdmin() || isModerator());
         
         // Reports cannot be modified once created.
