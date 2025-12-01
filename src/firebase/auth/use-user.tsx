@@ -31,7 +31,6 @@ export interface UserProfile {
   email: string;
   createdAt: string;
   points?: number;
-  hasCompletedOnboarding?: boolean; // This is now legacy but kept for schema flexibility
   firstName?: string;
   lastName?: string;
   city?: string;
@@ -62,6 +61,7 @@ const { auth, firestore } = initializeFirebase();
 
 // Define paths that are publicly accessible without authentication.
 const PUBLIC_PATHS = ['/auth'];
+const ADMIN_PATHS = ['/admin'];
 
 /**
  * The primary hook for accessing user authentication and profile data.
@@ -121,7 +121,7 @@ export function useUser(): UserAuthState {
     }
 
     const isPublicPath = PUBLIC_PATHS.some(path => pathname.startsWith(path));
-    const isAdminPath = pathname.startsWith('/admin');
+    const isAdminPath = ADMIN_PATHS.some(path => pathname.startsWith(path));
 
     // Rule 1: If user is not logged in and not on a public page, redirect to auth.
     if (!user && !isPublicPath) {
@@ -137,7 +137,7 @@ export function useUser(): UserAuthState {
       }
 
       // Rule 3: If a non-admin tries to access an admin page, redirect home.
-      if (!isAdmin && isAdminPath) {
+      if (isAdminPath && !isAdmin) {
         router.push('/');
         return;
       }

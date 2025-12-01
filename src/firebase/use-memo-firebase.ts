@@ -40,7 +40,7 @@ import { useMemo, DependencyList } from 'react';
  * @param {DependencyList} deps The dependency array for `useMemo`.
  * @returns {T} The memoized Firebase object, correctly tagged for use in data hooks.
  */
-export function useMemoFirebase<T>(
+export function useMemoFirebase<T extends object | null | undefined>(
   factory: () => T,
   deps: DependencyList
 ): T {
@@ -50,7 +50,7 @@ export function useMemoFirebase<T>(
   const memoized = useMemo(factory, deps);
   
   // Tag the object if it's a valid object.
-  if (memoized && typeof memoized === 'object') {
+  if (memoized) {
     Object.defineProperty(memoized, '__memo', {
       value: true,
       writable: false,

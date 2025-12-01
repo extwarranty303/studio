@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useTransition, useMemo, useCallback } from 'react';
@@ -111,8 +110,8 @@ export default function PostPage() {
   }, [id]);
 
   // --- Data Fetching ---
-  const postRef = useMemoFirebase(() => doc(firestore, 'discussions', id), [firestore, id]);
-  const repliesQuery = useMemoFirebase(() => query(collection(firestore, 'discussions', id, 'replies'), orderBy('createdAt', 'asc')), [firestore, id]);
+  const postRef = useMemoFirebase(() => firestore ? doc(firestore, 'discussions', id) : null, [firestore, id]);
+  const repliesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'discussions', id, 'replies'), orderBy('createdAt', 'asc')) : null, [firestore, id]);
   const bookmarkRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'bookmarks', id) : null, [firestore, user, id]);
 
   const { data: post, isLoading: isLoadingPost, error: postError } = useDoc<DiscussionPost>(postRef);
@@ -128,7 +127,7 @@ export default function PostPage() {
   }, [repliesFromHook, optimisticReplies]);
 
   // Local optimistic state for bookmarking
-  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(!!bookmarkData);
   
   useEffect(() => {
       setIsBookmarked(!!bookmarkData);

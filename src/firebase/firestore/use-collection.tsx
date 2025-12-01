@@ -47,6 +47,10 @@ function isValidFirestorePath(path: string | undefined): { valid: boolean; reaso
   const segments = path.split('/').filter(s => s);
   // A collection path must have an odd number of segments.
   if (segments.length % 2 === 0) {
+      // This is a special case for collectionGroup queries, which don't have a path but an ID.
+      // We'll allow these to pass validation here, as they don't conform to the standard path structure.
+      if (segments.length === 0) return { valid: true };
+      
       return { 
         valid: false, 
         reason: `Invalid collection path: "${path}". Collection paths must have an odd number of segments.`
