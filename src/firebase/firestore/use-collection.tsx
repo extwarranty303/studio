@@ -104,7 +104,7 @@ export function useCollection<T = any>(
         return;
     }
     
-    const queryPath = (memoizedQuery as any).path ?? (memoizedQuery as any)._query?.collectionId;
+    const queryPath = (memoizedQuery as any).path ?? (memoizedQuery as any)._query?.path?.segments.join('/');
     const pathValidation = isValidFirestorePath(queryPath);
     
     if (!pathValidation.valid) {
