@@ -207,24 +207,28 @@ service cloud.firestore {
      * @allow (update, delete) Only the user who created the post can update or delete it.
      */
     match /discussions/{discussionId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.category is string && request.resource.data.category.size() > 0;
-      // Owners can update/delete their own posts. Admins/Moderators can update/delete any post.
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+// Public read (get + list)
+allow get, list: if true;
 
-      // --------------------------------------------------------------------
-      // Post Report Rules (Nested under Discussion)
-      // --------------------------------------------------------------------
-      match /reports/{reportId} {
-        // Any signed-in user can create a report, but only for themselves.
-        allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
-        // Only Admins and Moderators can read or delete reports.
-        allow read, delete: if isAdmin() || isModerator();
-        // Admins and moderators can list all reports
-        allow list: if isAdmin() || isModerator();
-        // Nobody can update a report.
-        allow update: if false;
-      }
-    }
+// Keep create/update/delete restricted
+allow create: if isOwner(request.resource.data.userId)
+&& request.resource.data.category is string
+&& request.resource.data.category.size() > 0;
+allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+
+match /reports/{reportId} {
+allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
+allow read, list, delete: if isSignedIn() && (isAdmin() || isModerator());
+allow update: if false;
+}
+
+match /replies/{replyId} {
+allow read: if true; // or isSignedIn() if you prefer
+allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+}
+}
+
+Deploy rules, refresh the page, and the posts should load as long as the data exists and category matches.​
   }
 }
