@@ -1,54 +1,95 @@
+'use client';
+
 import { useState, useEffect } from 'react';
-import type { FirestoreError } from 'firebase/firestore';
+import {
+  doc,
+  onSnapshot,
+  DocumentData,
+  FirestoreError,
+  DocumentSnapshot,
+  DocumentReference,
+} from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useMemoFirebase } from '../use-memo-firebase';
+
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
 
+/**
+ * Interface for the return value of the useDoc hook.
+ * @template T Type of the document data.
+ */
+export interface UseDocResult<T> {
+  data: WithId<T> | null;
+  isLoading: boolean;
+  error: FirestoreError | Error | null;
+}
+
+/**
+ * React hook to subscribe to a Firestore document in real-time.
+ *
+ * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedDocRef or BAD THINGS WILL HAPPEN
+ * Use useMemoFirebase to memoize it per React guidance. Ensure its dependencies are stable.
+ *
+ * @template T Optional type for the document data. Defaults to any.
+ * @param {DocumentReference<DocumentData> | null | undefined} memoizedDocRef - The memoized Firestore DocumentReference. The hook will wait if the reference is null or undefined.
+ * @returns {UseDocResult<T>} An object containing the document data, loading state, and error state.
+ */
 export function useDoc<T = any>(
-  docRef: any, // or whatever the actual parameter type is
-  // ... other parameters
+    memoizedDocRef: (DocumentReference<DocumentData> & {__memo?: boolean}) | null | undefined,
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
-  // First, handle any memoization or parameter processing
-  const memoizedDocRef = docRef; // or however this is actually created in your code
-
-  // THEN do validation BEFORE hooks
-  if (memoizedDocRef && !memoizedDocRef.__memo) {
-    throw new Error(
-      `The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
-    );
-  }
-
-  // Now hooks come after validation
+  // CRITICAL FIX: isLoading must default to true.
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
+  if (memoizedDocRef && !memoizedDocRef.__memo) {
+     throw new Error(`The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`);
+  }
+
   useEffect(() => {
-    // If the doc ref is not ready, do not fetch.
+    // CRITICAL FIX: If the doc ref is not ready, stop loading and wait.
     if (!memoizedDocRef) {
-      setIsLoading(false);
       setData(null);
+      setIsLoading(false);
       setError(null);
       return;
     }
+    
+    // Start loading for the new doc ref.
+    setIsLoading(true);
+    setError(null);
 
-    // Critical check to prevent queries to an undefined path.
-    if (memoizedDocRef.path && memoizedDocRef.path.includes('undefined')) {
-      const pathError = new Error(
-        `Invalid document reference: path contains undefined segment (${memoizedDocRef.path})`
-      );
-      setError(pathError);
-      setIsLoading(false);
-      setData(null);
-      return;
-    }
+    const unsubscribe = onSnapshot(
+      memoizedDocRef,
+      (snapshot: DocumentSnapshot<DocumentData>) => {
+        if (snapshot.exists()) {
+          setData({ ...(snapshot.data() as T), id: snapshot.id });
+        } else {
+          setData(null);
+        }
+        setError(null);
+        setIsLoading(false);
+      },
+      (error: FirestoreError) => {
+        const contextualError = new FirestorePermissionError({
+          operation: 'get',
+          path: memoizedDocRef.path,
+        });
+        
+        setError(contextualError);
+        setData(null);
+        setIsLoading(false);
 
-    // ... rest of useEffect
+        // trigger global error propagation
+        errorEmitter.emit('permission-error', contextualError);
+      }
+    );
+
+    return () => unsubscribe();
   }, [memoizedDocRef]);
 
   return { data, isLoading, error };
