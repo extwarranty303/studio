@@ -96,6 +96,7 @@ export function useCollection<T = any>(
     isMountedRef.current = true;
     setError(null); // Reset error state on every new execution.
 
+    // If the query is not ready, exit early and set loading to false.
     if (!memoizedQuery) {
         if (isMountedRef.current) {
             setIsLoading(false);

@@ -85,6 +85,7 @@ export function useDoc<T = any>(
     isMountedRef.current = true;
     setError(null); // Reset error state on new query
 
+    // If the doc ref is not ready, exit early.
     if (!memoizedDocRef) {
       if (isMountedRef.current) {
         setIsLoading(false);

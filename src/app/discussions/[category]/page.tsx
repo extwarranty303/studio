@@ -58,7 +58,7 @@ export default function CategoryPage() {
 
   // CRITICAL FIX: Only create query when both firestore AND category are valid
   const discussionsQuery = useMemoFirebase(() => {
-    if (!firestore || !category || category === '') {
+    if (!firestore || !category) {
       return null;
     }
     
@@ -71,8 +71,8 @@ export default function CategoryPage() {
 
   const { data: posts, isLoading, error } = useCollection<DiscussionPost>(discussionsQuery);
 
-  // CRITICAL FIX: Show loading while params are being resolved
-  if (!category || isLoading) {
+  // CRITICAL FIX: Show loading while params are being resolved or data is loading
+  if (isLoading || !category) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
