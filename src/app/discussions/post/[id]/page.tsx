@@ -279,7 +279,7 @@ export default function PostPage() {
                   <Card className="glassmorphism">
                     <CardHeader>
                       <div className="flex justify-between items-start gap-4">
-                        <CardTitle className="text-3xl font-bold">{post.title}</CardTitle>
+                        <CardTitle className="text-2xl font-bold">{post.title}</CardTitle>
                         <div className="flex gap-2 flex-shrink-0">
                             <Dialog open={showSummaryDialog} onOpenChange={setShowSummaryDialog}>
                                 <DialogTrigger asChild>

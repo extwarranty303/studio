@@ -58,7 +58,7 @@ export default function MainPage() {
             <p className="text-muted-foreground mt-1">What would you like to do today?</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
             {/* Symptom Tracker Card: Navigates to the core symptom logging feature. */}
             <Link href="/symptom-tracker">
