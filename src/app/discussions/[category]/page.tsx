@@ -32,7 +32,6 @@ export default function CategoryPage() {
   const params = useParams();
   
   // CRITICAL FIX: Ensure category is a string and not undefined
-  // Handle both string and string array from params
   const rawCategory = params.category;
   const category = typeof rawCategory === 'string' 
     ? rawCategory 
@@ -58,7 +57,6 @@ export default function CategoryPage() {
 
   // CRITICAL FIX: Only create query when both firestore AND category are valid
   const discussionsQuery = useMemoFirebase(() => {
-    // Return null if firestore is not ready OR category is empty/invalid
     if (!firestore || !category || category === '') {
       return null;
     }

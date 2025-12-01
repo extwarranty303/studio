@@ -1,24 +1,15 @@
 'use client';
-
-import { useState, useEffect } from 'react';
-import {
-  doc,
-  onSnapshot,
-  DocumentData,
-  FirestoreError,
-  DocumentSnapshot,
-  DocumentReference,
-} from 'firebase/firestore';
+import { useState, useEffect, useRef } from 'react';
+import { DocumentReference, onSnapshot, FirestoreError } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
 
 /**
- * Interface for the return value of the useDoc hook.
- * @template T Type of the document data.
+ * Result object for the useDoc hook.
+ * @template T The type of the document data.
  */
 export interface UseDocResult<T> {
   data: WithId<T> | null;
@@ -27,54 +18,107 @@ export interface UseDocResult<T> {
 }
 
 /**
- * React hook to subscribe to a Firestore document in real-time.
+ * Validates that a Firestore path doesn't contain undefined segments
+ */
+function isValidFirestorePath(path: string | undefined): boolean {
+  if (!path) return false;
+  
+  if (path.includes('undefined')) {
+    console.error('Invalid Firestore path detected:', path);
+    return false;
+  }
+  
+  if (path.includes('//')) {
+    console.error('Invalid Firestore path with empty segments:', path);
+    return false;
+  }
+  
+  const segments = path.split('/');
+  for (const segment of segments) {
+    if (!segment || segment.trim() === '' || segment === 'undefined' || segment === 'null') {
+      console.error('Invalid Firestore path segment:', segment, 'in path:', path);
+      return false;
+    }
+  }
+  
+  return true;
+}
+
+/**
+ * A React hook to fetch a single Firestore document in real-time.
  *
- * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedDocRef or BAD THINGS WILL HAPPEN
- * Use useMemoFirebase to memoize it per React guidance. Ensure its dependencies are stable.
- *
- * @template T Optional type for the document data. Defaults to any.
- * @param {DocumentReference<DocumentData> | null | undefined} memoizedDocRef - The memoized Firestore DocumentReference. The hook will wait if the reference is null or undefined.
- * @returns {UseDocResult<T>} An object containing the document data, loading state, and error state.
+ * @template T The type of the document data.
+ * @param {DocumentReference<T> | null} memoizedDocRef - A memoized Firestore document reference.
+ *   MUST be wrapped in `useMemoFirebase` to prevent re-renders.
+ * @returns {UseDocResult<T>} An object containing the document data, loading state, and error.
  */
 export function useDoc<T = any>(
-    memoizedDocRef: (DocumentReference<DocumentData> & {__memo?: boolean}) | null | undefined,
+  memoizedDocRef: (DocumentReference<T> & {__memo?: boolean}) | null
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
-  // CRITICAL FIX: isLoading must default to true.
+  if (memoizedDocRef && !memoizedDocRef.__memo) {
+    throw new Error(
+      `The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
+    );
+  }
+
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
-
-  if (memoizedDocRef && !memoizedDocRef.__memo) {
-     throw new Error(`The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`);
-  }
+  
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    // CRITICAL FIX: If the doc ref is not ready, stop loading and wait.
+    isMountedRef.current = true;
+
     if (!memoizedDocRef) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+        setData(null);
+        setError(null);
+      }
       return;
     }
-    
-    // Start loading for the new doc ref.
-    setIsLoading(true);
-    setError(null);
+
+    if (!isValidFirestorePath(memoizedDocRef.path)) {
+      const pathError = new Error(
+        `Invalid document reference path: "${memoizedDocRef.path}". ` +
+        `Path contains undefined, null, or empty segments.`
+      );
+      console.error('Firestore Path Validation Failed:', {
+        path: memoizedDocRef.path,
+        stack: new Error().stack
+      });
+      
+      if (isMountedRef.current) {
+        setError(pathError);
+        setIsLoading(false);
+        setData(null);
+      }
+      return;
+    }
+
+    if (isMountedRef.current) {
+      setIsLoading(true);
+    }
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
-      (snapshot: DocumentSnapshot<DocumentData>) => {
+      (snapshot) => {
+        if (!isMountedRef.current) return;
+        
         if (snapshot.exists()) {
-          setData({ ...(snapshot.data() as T), id: snapshot.id });
+          setData({ id: snapshot.id, ...snapshot.data() } as WithId<T>);
         } else {
           setData(null);
         }
         setError(null);
         setIsLoading(false);
       },
-      (error: FirestoreError) => {
+      (err: FirestoreError) => {
+        if (!isMountedRef.current) return;
+        
         const contextualError = new FirestorePermissionError({
           operation: 'get',
           path: memoizedDocRef.path,
@@ -84,12 +128,14 @@ export function useDoc<T = any>(
         setData(null);
         setIsLoading(false);
 
-        // trigger global error propagation
         errorEmitter.emit('permission-error', contextualError);
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      isMountedRef.current = false;
+      unsubscribe();
+    };
   }, [memoizedDocRef]);
 
   return { data, isLoading, error };
