@@ -7,25 +7,29 @@ import Link from 'next/link';
 import { AppHeader } from '@/components/app/header';
 import { Footer } from '@/components/app/footer';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
 import { useUser } from '@/firebase';
 
 /**
  * @fileoverview This is the main homepage of the Chiari Connects application.
- * It serves as a welcome dashboard, providing quick access to the primary features 
- * of the platform: Symptom Tracking, Community Discussions, and the Admin Dashboard for privileged users.
+ *
+ * It serves as a welcome dashboard for logged-in users, providing quick access 
+ * to the primary features of the platform via large, clickable navigation cards.
+ * The visibility of certain cards, like the Admin Dashboard, is dynamically
+ * controlled based on the user's role.
  */
 
 /**
  * The main homepage component for the application. It orchestrates the primary
- * user dashboard and the layout of navigation cards.
+ * user dashboard and the layout of navigation cards. If the user's authentication
+ * state is still loading, it displays a full-screen loader.
  *
- * @returns {React.ReactElement} The rendered main page.
+ * @returns {React.ReactElement} The rendered main page, or a loader.
  */
 export default function MainPage() {
-  const { user, isUserLoading, userProfile, isAdmin } = useUser();
+  const { userProfile, isUserLoading, isAdmin } = useUser();
 
+  // Display a loader until the user's authentication and profile data are fully loaded.
   if (isUserLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -34,6 +38,7 @@ export default function MainPage() {
     );
   }
 
+  // Personalize the welcome message with the user's username or a generic fallback.
   const welcomeName = userProfile?.username || 'User';
 
   return (
@@ -55,7 +60,7 @@ export default function MainPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-            {/* Symptom Tracker Card */}
+            {/* Symptom Tracker Card: Navigates to the core symptom logging feature. */}
             <Link href="/symptom-tracker">
                 <Card className="glassmorphism hover:border-primary/50 transition-all duration-200 group flex flex-col h-full">
                   <CardHeader>
@@ -77,7 +82,7 @@ export default function MainPage() {
                 </Card>
             </Link>
 
-            {/* Discussions Card */}
+            {/* Discussions Card: Navigates to the community forums. */}
              <Link href="/discussions">
                 <Card className="glassmorphism hover:border-primary/50 transition-all duration-200 group flex flex-col h-full">
                   <CardHeader>
@@ -99,7 +104,7 @@ export default function MainPage() {
                 </Card>
             </Link>
 
-            {/* My Profile Card */}
+            {/* My Profile Card: Navigates to the user's public profile page. */}
             {userProfile && (
               <Link href={`/profile/${userProfile.username}`}>
                 <Card className="glassmorphism hover:border-primary/50 transition-all duration-200 group flex flex-col h-full">
@@ -123,7 +128,7 @@ export default function MainPage() {
               </Link>
             )}
 
-             {/* Admin Dashboard Card (only visible to admins) */}
+             {/* Admin Dashboard Card: Conditionally rendered only for users with admin privileges. */}
             {isAdmin && (
               <Link href="/admin">
                 <Card className="glassmorphism hover:border-destructive/50 transition-all duration-200 group flex flex-col h-full">

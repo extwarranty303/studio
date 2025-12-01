@@ -2,7 +2,23 @@ import type {Metadata} from 'next';
 import { Toaster } from "@/components/ui/toaster"
 import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
-import { FirebaseProvider } from '@/firebase';
+
+/**
+ * @fileoverview This is the root layout for the entire Chiari Connects application.
+ *
+ * It wraps all pages with essential providers and global styles, ensuring a consistent
+ * structure and appearance across the site.
+ *
+ * Key Responsibilities:
+ * - Sets up the main HTML structure (<html>, <head>, <body>).
+ * - Imports global CSS for Tailwind CSS and custom application styles.
+ * - Loads the 'Inter' and 'Source Code Pro' fonts from Google Fonts for consistent typography.
+ * - Wraps the entire application with `FirebaseClientProvider` to ensure Firebase is correctly
+ *   initialized only once on the client side, preventing memory leaks and redundant initializations.
+ * - Includes the global `Toaster` component, which is responsible for displaying all toast
+ *   notifications (e.g., success messages, errors) throughout the application.
+ */
+
 export const metadata: Metadata = {
   title: {
     default: 'Chiari Connects | #1 Chiari Malformation Forum & Symptom Tracker',
@@ -12,17 +28,6 @@ export const metadata: Metadata = {
   keywords: ['Chiari malformation', 'Chiari forum', 'symptom tracker', 'decompression surgery', 'syringomyelia', 'headaches', 'chronic illness support', 'patient community'],
 };
 
-/**
- * @fileoverview This is the root layout for the entire application.
- *
- * It wraps all pages with essential providers and global styles.
- * Key responsibilities include:
- * - Setting up the HTML structure (html, head, body).
- * - Importing global CSS stylesheets.
- * - Loading custom fonts from Google Fonts.
- * - Wrapping the application with `FirebaseClientProvider` to ensure Firebase is initialized on the client-side.
- * - Including the `Toaster` component for displaying notifications.
- */
 export default function RootLayout({
   children,
 }: Readonly<{
