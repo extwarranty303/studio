@@ -22,7 +22,7 @@ import { Logo } from './logo';
  *
  * Key functionalities:
  * - **Logo and Branding**: Displays the "Chiari Connects" logo, linking to the home page.
- * - **Desktop Navigation**: Shows primary navigation links (Discussions, Symptom Tracker) on larger screens.
+ * - **Desktop Navigation**: Shows primary navigation links (Community, Symptom Tracker) on larger screens.
  * - **Mobile Navigation**: On smaller screens, it collapses navigation into a slide-out sheet menu for better usability.
  * - **User Authentication**: Displays a "Sign In" button for unauthenticated users and the UserNav component for logged-in users.
  *
@@ -59,7 +59,7 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
             <Button variant="ghost" asChild>
                 <Link href="/discussions">
                     <MessageSquare className="mr-2 h-4 w-4" />
-                    Discussions
+                    Community
                 </Link>
             </Button>
             <Button variant="ghost" asChild>
@@ -121,7 +121,7 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
                          <Button variant="ghost" asChild className="justify-start">
                             <Link href="/discussions">
                                 <MessageSquare className="mr-2 h-4 w-4" />
-                                Discussions
+                                Community
                             </Link>
                         </Button>
                         <Button variant="ghost" asChild className="justify-start">

@@ -126,7 +126,7 @@ export function UserNav() {
            <DropdownMenuItem asChild>
              <Link href="/discussions">
                 <MessageSquare className="mr-2 h-4 w-4" />
-                <span>Discussions</span>
+                <span>Community</span>
              </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
