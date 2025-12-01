@@ -8,10 +8,11 @@ import {
   where,
   limit,
   orderBy,
+  doc,
   getCountFromServer,
 } from 'firebase/firestore';
 import { useFirebase, useCollection, useMemoFirebase, useDoc } from '@/firebase';
-import { Loader2, AlertTriangle, User, Calendar, Award, MessageSquare, Bookmark, MapPin, Smile, BookUser, Activity } from 'lucide-react';
+import { Loader2, AlertTriangle, User, Calendar, Award, MessageSquare, Bookmark, MapPin } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -47,11 +48,9 @@ interface BookmarkDoc {
     id: string;
     postId: string;
     createdAt: string;
-    title: string; 
 }
 
-
-// Fetch the post details for a given bookmark
+// A helper component to fetch and display the title of a bookmarked post.
 function BookmarkedPost({ bookmark }: { bookmark: BookmarkDoc }) {
     const { firestore } = useFirebase();
     const postRef = useMemoFirebase(() => {
@@ -82,7 +81,6 @@ function BookmarkedPost({ bookmark }: { bookmark: BookmarkDoc }) {
     )
 }
 
-
 export default function ProfilePage() {
   const { firestore } = useFirebase();
   const params = useParams();
@@ -107,6 +105,7 @@ export default function ProfilePage() {
   
   const userProfile = userProfiles?.[0];
 
+  // Fetch aggregate counts for posts, symptoms, and bookmarks
   useEffect(() => {
     if (!userProfile || !firestore) return;
 
@@ -139,8 +138,7 @@ export default function ProfilePage() {
     fetchCounts();
   }, [userProfile, firestore]);
 
-
-  // Query for the user's recent posts (limited)
+  // Query for the user's recent posts (limited to 5)
   const recentPostsQuery = useMemoFirebase(() => {
     if (!firestore || !userProfile) return null;
     return query(
@@ -153,7 +151,7 @@ export default function ProfilePage() {
 
   const { data: recentPosts, isLoading: isLoadingRecentPosts } = useCollection<DiscussionPost>(recentPostsQuery);
 
-  // Query for the user's bookmarks
+  // Query for the user's recent bookmarks (limited to 5)
   const bookmarksQuery = useMemoFirebase(() => {
       if (!firestore || !userProfile) return null;
       return query(
@@ -223,7 +221,7 @@ export default function ProfilePage() {
                 </div>
             </div>
 
-            {/* Stats */}
+            {/* Gamification and Stats Dashboard */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Card className="glassmorphism">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -246,7 +244,7 @@ export default function ProfilePage() {
                  <Card className="glassmorphism">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Symptoms Logged</CardTitle>
-                        <Activity className="h-4 w-4 text-muted-foreground" />
+                        <Award className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{isLoadingCounts ? <Loader2 className="animate-spin h-6 w-6"/> : counts.symptoms}</div>
@@ -263,7 +261,7 @@ export default function ProfilePage() {
                 </Card>
             </div>
 
-            {/* Profile Content */}
+            {/* Community Post Dashboard */}
             <div className="grid lg:grid-cols-2 gap-8">
                  <Card className="glassmorphism">
                     <CardHeader>
@@ -326,5 +324,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
