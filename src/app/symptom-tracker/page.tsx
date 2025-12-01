@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useTransition, useMemo } from 'react';
+import { useState, useTransition, useMemo, useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -120,7 +120,7 @@ function SuggestedDiscussions({ symptoms }: { symptoms: SymptomData[] | null }) 
     const { data: allPosts, isLoading: isLoadingPosts } = useCollection<DiscussionPost>(allPostsQuery);
 
     // 2. Run the AI flow when symptoms or posts change
-    useMemo(() => {
+    useEffect(() => {
         if (!symptoms || symptoms.length === 0 || !allPosts || allPosts.length === 0) {
             setSuggestedPosts([]); // Clear suggestions if no data
             return;
