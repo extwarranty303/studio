@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { FileUp, FileDown, Activity, MessageSquare, Menu, UserCircle } from 'lucide-react';
+import { FileUp, FileDown, Activity, MessageSquare, Menu, UserCircle, Home } from 'lucide-react';
 import { UserNav } from '@/components/app/user-nav';
 import { useUser } from '@/firebase';
 import {
@@ -50,6 +50,12 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
         </Link>
         {/* Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-2">
+            <Button variant="ghost" asChild>
+                <Link href="/">
+                    <Home className="mr-2 h-4 w-4" />
+                    Home
+                </Link>
+            </Button>
             <Button variant="ghost" asChild>
                 <Link href="/discussions">
                     <MessageSquare className="mr-2 h-4 w-4" />
@@ -106,6 +112,12 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
                         </SheetDescription>
                     </SheetHeader>
                     <nav className="flex flex-col gap-4 mt-8">
+                         <Button variant="ghost" asChild className="justify-start">
+                            <Link href="/">
+                                <Home className="mr-2 h-4 w-4" />
+                                Home
+                            </Link>
+                        </Button>
                          <Button variant="ghost" asChild className="justify-start">
                             <Link href="/discussions">
                                 <MessageSquare className="mr-2 h-4 w-4" />
