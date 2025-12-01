@@ -173,8 +173,8 @@ service cloud.firestore {
     // ========================================================================
     
     match /discussions/{discussionId} {
-      // Any authenticated user can read any discussion post.
-      allow read: if isSignedIn();
+      // Any authenticated user can get a single post (get) or query the collection (list).
+      allow get, list: if isSignedIn();
       
       // Allow create if the user is signed in, owns the new post, and the category is valid.
       allow create: if isOwner(request.resource.data.userId)
@@ -209,5 +209,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
