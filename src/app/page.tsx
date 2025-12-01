@@ -54,6 +54,30 @@ export default function MainPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+             {/* My Profile Card */}
+            {userProfile && (
+              <Link href={`/profile/${userProfile.username}`}>
+                <Card className="glassmorphism hover:border-primary/50 transition-all duration-200 group flex flex-col h-full">
+                  <CardHeader>
+                    <div className="flex items-start gap-4">
+                        <div className="bg-primary/10 p-3 rounded-lg text-primary mt-1">
+                            <User />
+                        </div>
+                        <div className="flex-1">
+                            <CardTitle className="text-lg">My Profile</CardTitle>
+                            <CardDescription className="text-foreground/80 mt-1">View your community stats, recent posts, and bookmarked content.</CardDescription>
+                        </div>
+                    </div>
+                  </CardHeader>
+                   <CardContent className="mt-auto">
+                    <span className="text-sm font-semibold text-primary flex items-center gap-2">
+                        View My Profile <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </span>
+                  </CardContent>
+                </Card>
+              </Link>
+            )}
             
             {/* Symptom Tracker Card */}
             <Link href="/symptom-tracker">
