@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useTransition, useMemo, useEffect } from 'react';
@@ -359,7 +358,7 @@ export default function SymptomTrackerPage() {
                 <Button asChild>
                     <Link href="/symptom-tracker/report">
                         <FileText className="mr-2 h-4 w-4" />
-                        Create Report
+                        View Report
                     </Link>
                 </Button>
             </div>
