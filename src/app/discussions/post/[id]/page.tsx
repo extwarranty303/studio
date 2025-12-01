@@ -4,8 +4,8 @@
 import { useEffect, useState, useTransition, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { doc, collection, runTransaction, increment, query, orderBy } from 'firebase/firestore';
-import { format, formatDistanceToNow } from 'date-fns';
-import { Loader2, AlertTriangle, ArrowLeft, Bookmark, Flag, Tags, Sparkles, Send, User } from 'lucide-react';
+import { format } from 'date-fns';
+import { Loader2, AlertTriangle, ArrowLeft, Bookmark, Flag, Tags, Sparkles, User } from 'lucide-react';
 import { useFirebase, useUser, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 import { AppHeader } from '@/components/app/header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,7 +38,8 @@ import { ReplyCard, type ReplyData } from './reply-card';
  * @fileoverview This page displays a single, detailed discussion post, its replies, and allows users to interact.
  *
  * It fetches the main post, all associated replies, and provides functionality for bookmarking,
- * reporting, creating new replies, and summarizing the entire conversation with AI.
+ * reporting, creating new replies, and summarizing the entire conversation with AI. It now uses an
+ * optimistic UI pattern for new replies and organizes comments into a nested, threaded view.
  */
 
 // Type definitions for data retrieved from Firestore.
@@ -59,6 +60,7 @@ interface BookmarkDoc {
     createdAt: string;
 }
 
+// Defines a reply that can contain nested children replies.
 export interface NestedReplyData extends ReplyData {
     children: NestedReplyData[];
 }
@@ -91,7 +93,7 @@ export default function PostPage() {
   const [summary, setSummary] = useState('');
   const [showSummaryDialog, setShowSummaryDialog] = useState(false);
   
-  // State for optimistic UI
+  // State for optimistic UI: new replies are added here instantly.
   const [optimisticReplies, setOptimisticReplies] = useState<ReplyData[]>([]);
 
   // Mark the post as read in localStorage when the component mounts
@@ -117,9 +119,10 @@ export default function PostPage() {
   const { data: repliesFromHook, isLoading: isLoadingReplies } = useCollection<ReplyData>(repliesQuery);
   const { data: bookmarkData, isLoading: isLoadingBookmark } = useDoc<BookmarkDoc>(bookmarkRef);
 
-  // Combine hook data with optimistic data
+  // Combine hook data with optimistic data for a seamless UI experience.
   const allReplies = useMemo(() => {
     const combined = [...(repliesFromHook || []), ...optimisticReplies];
+    // Remove duplicates that might occur if the hook re-fetches an optimistic reply.
     const uniqueReplies = Array.from(new Map(combined.map(r => [r.id, r])).values());
     return uniqueReplies.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [repliesFromHook, optimisticReplies]);
@@ -131,26 +134,28 @@ export default function PostPage() {
       setIsBookmarked(!!bookmarkData);
   }, [bookmarkData]);
 
+  // This is the core logic for organizing flat replies into a nested tree structure.
   const nestedReplies = useMemo(() => {
     if (!allReplies) return [];
     
     const replyMap = new Map<string, NestedReplyData>();
     const rootReplies: NestedReplyData[] = [];
 
-    // First pass: create a map of all replies
+    // First pass: create a map of all replies, extended with a `children` array.
     allReplies.forEach(reply => {
         replyMap.set(reply.id, { ...reply, children: [] });
     });
 
-    // Second pass: build the tree structure
+    // Second pass: build the tree structure by linking children to their parents.
     replyMap.forEach(reply => {
         if (reply.parentId && replyMap.has(reply.parentId)) {
             const parent = replyMap.get(reply.parentId)!;
-            // Prevent adding duplicates
+            // Prevent adding duplicates if the effect re-runs.
             if (!parent.children.some(child => child.id === reply.id)) {
               parent.children.push(reply);
             }
         } else {
+            // If a reply has no parent, it's a root-level comment.
             rootReplies.push(reply);
         }
     });
@@ -161,6 +166,7 @@ export default function PostPage() {
 
   const isLoading = isLoadingPost || isLoadingBookmark || isLoadingReplies;
 
+  // Callback to add a newly posted reply to the optimistic state.
   const handleReplyPosted = useCallback((newReply: ReplyData) => {
     setOptimisticReplies(prev => [...prev, newReply]);
   }, []);
@@ -170,14 +176,18 @@ export default function PostPage() {
    */
   const handleToggleBookmark = async () => {
     if (!user || !post || !bookmarkRef) return;
+
+    // Optimistically update the UI immediately.
     const currentlyBookmarked = isBookmarked;
     setIsBookmarked(!currentlyBookmarked);
     
+    // Perform the backend operation non-blockingly.
     if (currentlyBookmarked) {
         deleteDocumentNonBlocking(bookmarkRef);
         toast({ title: 'Bookmark removed.' });
     } else {
         setDocumentNonBlocking(bookmarkRef, { postId: post.id, userId: user.uid, createdAt: new Date().toISOString() });
+        // Award points to the original poster for having their content bookmarked.
         runTransaction(firestore, async (t) => t.update(doc(firestore, 'users', post.userId), { points: increment(5) }))
             .then(() => toast({ title: 'Post bookmarked!', description: "The author has been awarded 5 points." }))
             .catch(() => toast({ variant: "destructive", title: 'Error', description: "Could not award points." }));
@@ -387,7 +397,7 @@ export default function PostPage() {
                   ) : (
                       <p className="text-center text-muted-foreground py-8">No replies yet. Be the first to comment!</p>
                   )}
-              </div>
+                </div>
             </>
           )}
         </div>
@@ -396,3 +406,5 @@ export default function PostPage() {
     </div>
   );
 }
+
+    

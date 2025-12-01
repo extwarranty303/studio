@@ -17,7 +17,6 @@ import {
   MapPin,
   CalendarDays,
   Award,
-  Book,
   HeartPulse,
   Bookmark,
   MessageSquare,
@@ -48,7 +47,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
  *
  * It fetches the user's data from the `users` collection based on the username in the URL.
  * It then fetches related data like their posts, bookmarks, and symptom counts to display a
- * comprehensive overview of their activity and stats.
+ * comprehensive overview of their activity and stats. It now correctly enriches bookmarked
+ * posts with their full details instead of just showing an ID.
  */
 
 // Define types for the data we'll be fetching and displaying
@@ -58,23 +58,26 @@ interface DiscussionPost {
   content: string;
   createdAt: string;
   category: string;
+  username: string;
 }
 
+// The raw bookmark document from the user's subcollection.
 interface BasicBookmarkDoc {
     id: string; // This is the postId
     createdAt: string;
 }
 
+// The "enriched" bookmark, combining the bookmark with post details.
 interface EnrichedBookmarkDoc {
   id: string; // This will be the postId
   title: string;
   category: string;
-  username: string;
-  createdAt: string;
+  username: string; // The username of the original post's author
+  createdAt: string; // The date the bookmark was created
 }
 
 /**
- * A small component to display a single statistic in a card.
+ * A small, reusable component to display a single statistic in a card.
  */
 const StatCard = ({ icon: Icon, title, value, isLoading }: { icon: React.ElementType, title: string, value: number | string, isLoading: boolean }) => (
   <Card className="glassmorphism flex-1">
@@ -101,7 +104,9 @@ export default function ProfilePage() {
   const params = useParams();
   const username = params.username as string;
 
-  // 1. Find the user by their username
+  // --- Data Fetching Pipeline ---
+
+  // 1. Find the user's profile document by their unique username.
   const userQuery = useMemoFirebase(() => {
     if (!firestore || !username) return null;
     return query(
@@ -115,7 +120,7 @@ export default function ProfilePage() {
   const userProfile = users?.[0];
   const userId = userProfile?.id;
 
-  // 2. Fetch the user's posts
+  // 2. Fetch the user's 5 most recent discussion posts.
   const postsQuery = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
     return query(
@@ -127,7 +132,7 @@ export default function ProfilePage() {
   }, [firestore, userId]);
   const { data: userPosts, isLoading: isLoadingPosts } = useCollection<DiscussionPost>(postsQuery);
 
-  // 3. Fetch the user's bookmark IDs
+  // 3. Fetch the IDs of the user's 5 most recent bookmarks.
   const bookmarksQuery = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
     return query(
@@ -138,32 +143,36 @@ export default function ProfilePage() {
   }, [firestore, userId]);
   const { data: userBookmarks, isLoading: isLoadingBookmarks } = useCollection<BasicBookmarkDoc>(bookmarksQuery);
 
-  // 4. Enrich bookmarks with post details
+  // 4. Enrich the fetched bookmarks with their full post details.
   const [enrichedBookmarks, setEnrichedBookmarks] = useState<EnrichedBookmarkDoc[]>([]);
   const [isLoadingEnrichedBookmarks, setIsLoadingEnrichedBookmarks] = useState(false);
   
   useEffect(() => {
+      // This effect runs whenever the raw bookmark IDs are loaded.
       if (!userBookmarks || !firestore) return;
 
       const fetchBookmarkDetails = async () => {
           setIsLoadingEnrichedBookmarks(true);
+          // Create an array of promises, one for each bookmark, to fetch the corresponding post.
           const promises = userBookmarks.map(async (bookmark) => {
               const postRef = doc(firestore, 'discussions', bookmark.id);
               const postSnap = await getDoc(postRef);
               if (postSnap.exists()) {
                   const postData = postSnap.data() as DiscussionPost;
+                  // Combine data from the post and the bookmark into a single "enriched" object.
                   return {
                       id: postSnap.id,
                       title: postData.title,
                       category: postData.category,
                       username: postData.username,
-                      createdAt: bookmark.createdAt,
+                      createdAt: bookmark.createdAt, // Use the bookmark's creation date.
                   };
               }
               return null;
           });
 
           const results = await Promise.all(promises);
+          // Filter out any null results (e.g., if a bookmarked post was deleted).
           setEnrichedBookmarks(results.filter((b): b is EnrichedBookmarkDoc => b !== null));
           setIsLoadingEnrichedBookmarks(false);
       };
@@ -171,7 +180,7 @@ export default function ProfilePage() {
       fetchBookmarkDetails();
   }, [userBookmarks, firestore]);
 
-  // 5. Fetch user's total symptom count
+  // 5. Fetch the user's total symptom count.
   const symptomsQuery = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
     return collection(firestore, 'users', userId, 'symptoms');
@@ -179,9 +188,10 @@ export default function ProfilePage() {
   const { data: userSymptoms, isLoading: isLoadingSymptoms } = useCollection(symptomsQuery);
 
 
+  // A single loading flag to simplify UI checks.
   const isLoading = isLoadingUser || isLoadingPosts || isLoadingBookmarks || isLoadingSymptoms || isLoadingEnrichedBookmarks;
 
-  // If loading and no user found yet, show a full page loader
+  // If loading and no user found yet, show a full page loader.
   if (isLoadingUser && !userProfile) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -190,7 +200,7 @@ export default function ProfilePage() {
     );
   }
 
-  // If loading finished and still no user, show a "not found" message
+  // If loading finished and still no user, show a "not found" message.
   if (!isLoadingUser && !userProfile) {
     return (
       <div className="flex flex-col min-h-screen bg-background text-foreground">
@@ -327,3 +337,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    

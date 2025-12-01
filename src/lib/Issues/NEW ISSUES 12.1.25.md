@@ -22,7 +22,7 @@ This document outlines new issues, potential improvements, and security consider
 *   **Severity:** Low.
 *   **File:** `src/app/discussions/post/[id]/reply-card.tsx`
 *   **Description:** When a user posts a reply, the UI waits for the Firestore write to complete and for the `useCollection` hook to re-fetch the entire list of replies before the new comment appears. This can feel sluggish on slower networks.
-*   **Recommendation:** **FIXED.** Implement an "optimistic UI" pattern. When a user submits a reply, immediately add the new reply to a local state array and render it in the UI. Then, perform the Firestore write in the background. If the write fails, remove the optimistic reply from the local state and show a toast error.
+*   **Recommendation:** **FIXED.** Implemented an "optimistic UI" pattern. When a user submits a reply, immediately add the new reply to a local state array and render it in the UI. Then, perform the Firestore write in the background. If the write fails, remove the optimistic reply from the local state and show a toast error.
 
 *   **Issue:** Bookmark Data on Profile Page is Incomplete.
 *   **Severity:** Low.
@@ -36,3 +36,5 @@ This document outlines new issues, potential improvements, and security consider
 *   **Files:** `src/app/admin/page.tsx`, `src/app/discussions/[category]/page.tsx`, etc.
 *   **Description:** Currently, all data lists (users in admin, posts in a category, etc.) fetch all documents at once using `useCollection`. This will not scale well. With thousands of users or posts, these pages will become very slow and expensive.
 *   **Recommendation:** Refactor all `useCollection` calls on lists to use Firestore's query cursors for pagination. Implement a "Load More" button that uses the `startAfter()` function in a new query to fetch the next batch of documents. This is a standard and necessary practice for scalable Firestore applications.
+
+    

@@ -39,3 +39,5 @@ This release includes a complete overhaul of our core data-fetching and authenti
 *   **Comprehensive Code Review:** The entire codebase has undergone a deep review and refactoring process. We've added extensive comments, docstrings, and explanations to nearly every file, making the code easier to understand and maintain for future developers.
 *   **Stabilized `useMemoFirebase` Hook:** We corrected a flaw in our internal `useMemoFirebase` hook to ensure it properly tags memoized objects. This acts as a crucial safeguard to prevent future performance degradation and potential infinite-render loops.
 *   **New Issue & Release Documentation:** We have added `ISSUES.md` and `RELEASE-*.md` files to the project to better track our development and quality assurance process over time.
+
+    

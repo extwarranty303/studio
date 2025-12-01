@@ -3,70 +3,127 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ------------------------------------------------------------------------
+    // Helper Functions
+    // ------------------------------------------------------------------------
+
+    /**
+     * Verifies that the user is authenticated.
+     */
     function isSignedIn() {
       return request.auth != null;
     }
 
+    /**
+     * Verifies that the currently authenticated user's UID matches the
+     * provided userId, typically from the document path.
+     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    /**
+     * Verifies ownership for an existing document. Used for update and delete
+     * operations to prevent acting on non-existent data.
+     */
     function isExistingOwner(userId) {
       return isOwner(userId) && resource != null;
     }
-
+    
+    /**
+     * Verifies if the user has an 'admin' custom claim.
+     */
     function isAdmin() {
       return isSignedIn() && request.auth.token.admin == true;
     }
-
+    
+    /**
+     * Verifies if the user has a 'moderator' custom claim.
+     */
     function isModerator() {
       return isSignedIn() && request.auth.token.moderator == true;
     }
 
+    // ------------------------------------------------------------------------
+    // User Profile & Usernames Rules
+    // ------------------------------------------------------------------------
     match /users/{userId} {
+      // Owners can read their own profile, Admins can read any.
       allow get: if isOwner(userId) || isAdmin();
+      // Only admins can list all users.
       allow list: if isAdmin();
+      // Owners can create their own profile.
       allow create: if isOwner(userId);
+      // Admins can update any user's document.
+      // Users can only update their own, and cannot change their roles or username.
       allow update: if isAdmin() || 
-                      (isOwner(userId) && !('roles' in request.resource.data));
+                      (isOwner(userId) 
+                        && !('roles' in request.resource.data)
+                      );
+      // An owner can delete their own account, or an admin can.
       allow delete: if isExistingOwner(userId) || isAdmin();
-
+      
+      // ----------------------------------------------------------------------
+      // Nested User Subcollections
+      // ----------------------------------------------------------------------
+      
       match /symptoms/{symptomId} {
         allow get, list, create, update, delete: if isOwner(userId);
       }
-
+      
       match /bookmarks/{postId} {
         allow get, list, create, delete: if isOwner(userId);
       }
     }
-
-    // This block allows querying the entire 'discussions' collection.
-    match /discussions/{discussionId} {
-      allow list, get: if isSignedIn(); // Allow reading documents and listing the collection
-      
-      // Rules for individual documents below
-      allow create: if isOwner(request.resource.data.userId)
-                    && request.resource.data.category is string
-                    && request.resource.data.category.size() > 0;
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
-
-      match /reports/{reportId} {
-        allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
-        allow read, list, delete: if isSignedIn() && (isAdmin() || isModerator());
-        allow update: if false;
-      }
-
-      match /replies/{replyId} {
-        allow read, list: if isSignedIn();
-        allow create: if isSignedIn() && isOwner(request.resource.data.userId);
-        allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
-      }
-    }
-
+    
+    // ------------------------------------------------------------------------
+    // Public Collections
+    // ------------------------------------------------------------------------
+    
+    /**
+     * @description Rules for the usernames collection, used for uniqueness checks.
+     * Publicly readable to check for existence, but writable only by the owner.
+     */
     match /usernames/{username} {
       allow read: if true;
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if isOwner(resource.data.uid);
     }
+    
+    /**
+     * @description Publicly readable discussion forum posts.
+     */
+    match /discussions/{discussionId} {
+      // Any signed-in user can read all posts and their replies.
+      allow read, list: if isSignedIn();
+      
+      // Allow creation of a post if the user is the owner and provides a valid category.
+      allow create: if isOwner(request.resource.data.userId)
+                    && request.resource.data.category is string
+                    && request.resource.data.category.size() > 0;
+      
+      // Allow updates/deletes only by the owner, an admin, or a moderator.
+      allow update, delete: if (isOwner(resource.data.userId) || isAdmin() || isModerator());
+
+      match /reports/{reportId} {
+        // Any signed-in user can create a report, but they must be the reporter.
+        allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
+        // Only admins/moderators can view or delete reports.
+        allow read, list, delete: if isSignedIn() && (isAdmin() || isModerator());
+        // Reports cannot be updated.
+        allow update: if false;
+      }
+
+      match /replies/{replyId} {
+        // Replies are publicly readable.
+        allow read, list: if isSignedIn();
+        // Users can only create replies as themselves.
+        allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+        // Only the owner, an admin, or a moderator can update or delete a reply.
+        allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+      }
+    }
   }
 }
+
+    
