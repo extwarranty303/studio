@@ -94,12 +94,12 @@ export function useCollection<T = any>(
 
   useEffect(() => {
     isMountedRef.current = true;
+    setError(null); // CRITICAL FIX: Reset error state on every run.
 
     if (!memoizedQuery) {
         if (isMountedRef.current) {
             setIsLoading(false);
             setData(null);
-            setError(null);
         }
         return;
     }
@@ -120,7 +120,6 @@ export function useCollection<T = any>(
     
     if (isMountedRef.current) {
       setIsLoading(true);
-      setError(null); // Reset error state on new query
     }
 
     const unsubscribe = onSnapshot(
