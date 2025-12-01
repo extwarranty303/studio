@@ -402,29 +402,6 @@ export default function PostPage() {
                       <p className="text-center text-muted-foreground py-8">No replies yet. Be the first to comment!</p>
                   )}
               </div>
-              
-              {/* Reply Form */}
-              <div>
-                  <Card className="glassmorphism">
-                      <CardHeader>
-                          <CardTitle>Leave a Reply</CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                          <Textarea 
-                              placeholder="Share your thoughts or experiences..."
-                              value={replyContent}
-                              onChange={(e) => setReplyContent(e.target.value)}
-                              className="min-h-[120px]"
-                          />
-                          <div className="flex justify-end">
-                              <Button onClick={handlePostReply} disabled={isSubmittingReply || !replyContent.trim()}>
-                                  {isSubmittingReply && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                  Post Reply
-                              </Button>
-                          </div>
-                      </CardContent>
-                  </Card>
-              </div>
             </>
           )}
         </div>
@@ -433,3 +410,5 @@ export default function PostPage() {
     </div>
   );
 }
+
+    
