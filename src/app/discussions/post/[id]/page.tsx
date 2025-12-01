@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { doc, collection, runTransaction, increment, query, orderBy } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
-import { Loader2, AlertTriangle, ArrowLeft, Bookmark, Flag, Tags, Sparkles, Send } from 'lucide-react';
+import { Loader2, AlertTriangle, ArrowLeft, Bookmark, Flag, Tags, Sparkles, Send, User } from 'lucide-react';
 import { useFirebase, useUser, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 import { AppHeader } from '@/components/app/header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,6 +32,7 @@ import Link from 'next/link';
 import { summarizeDiscussionThread } from '@/ai/flows/ai-summarize-discussion-thread';
 import ReactMarkdown from 'react-markdown';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ReplyCard, type ReplyData } from './reply-card';
 
 
 /**
@@ -51,14 +52,6 @@ interface DiscussionPost {
   createdAt: string; 
   category: string;
   tags?: string[];
-}
-
-interface Reply {
-    id: string;
-    content: string;
-    username: string;
-    userId: string;
-    createdAt: string;
 }
 
 interface BookmarkDoc {
@@ -117,7 +110,7 @@ export default function PostPage() {
   const bookmarkRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'bookmarks', id) : null, [firestore, user, id]);
 
   const { data: post, isLoading: isLoadingPost, error: postError } = useDoc<DiscussionPost>(postRef);
-  const { data: replies, isLoading: isLoadingReplies } = useCollection<Reply>(repliesQuery);
+  const { data: replies, isLoading: isLoadingReplies } = useCollection<ReplyData>(repliesQuery);
   const { data: bookmarkData, isLoading: isLoadingBookmark } = useDoc<BookmarkDoc>(bookmarkRef);
 
   // Local optimistic state for bookmarking
@@ -172,6 +165,7 @@ export default function PostPage() {
           userId: user.uid,
           username: userProfile.username,
           createdAt: new Date().toISOString(),
+          photoURL: userProfile.photoURL || null
       };
       
       const repliesCollectionRef = collection(firestore, 'discussions', id, 'replies');
@@ -216,7 +210,25 @@ export default function PostPage() {
     );
   }
 
-  const userInitial = post?.username ? post.username.charAt(0).toUpperCase() : '?';
+
+  if (!isLoadingPost && !postError && !post) {
+    return (
+       <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
+        <AppHeader onUploadClick={() => {}} onDownloadClick={() => {}} showActions={false} />
+        <main className="flex-1 flex items-center justify-center p-4">
+             <div className="flex flex-col items-center justify-center h-64 text-muted-foreground border-2 border-dashed rounded-lg w-full max-w-4xl">
+                <AlertTriangle className="w-12 h-12 text-destructive mb-4" />
+                <p className="font-medium text-xl">Post not found.</p>
+                <p className="text-sm mt-1">This discussion may have been moved or deleted.</p>
+                <Button variant="outline" className="mt-6" onClick={() => router.back()}>
+                    &larr; Go Back
+                </Button>
+            </div>
+        </main>
+        <Footer />
+    </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
@@ -231,7 +243,7 @@ export default function PostPage() {
             </Alert>
           )}
 
-          {!isLoadingPost && !postError && post ? (
+          {post && (
             <>
               <div>
                   <Button variant="ghost" onClick={() => router.push(`/discussions/${post.category}`)} className="mb-4">
@@ -314,7 +326,7 @@ export default function PostPage() {
                       <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm pt-2">
                          <div className="flex items-center gap-2">
                            <Avatar className="h-6 w-6">
-                             <AvatarFallback>{userInitial}</AvatarFallback>
+                             <AvatarFallback>{post.username ? post.username.charAt(0).toUpperCase() : <User/>}</AvatarFallback>
                            </Avatar>
                            <span className="font-semibold text-primary">{post.username}</span>
                          </div>
@@ -345,32 +357,19 @@ export default function PostPage() {
               </div>
 
               {/* Replies Section */}
-              <div className="space-y-6">
-                  <h3 className="text-2xl font-bold border-b pb-2">{replies?.length ?? 0} Replies</h3>
+                <div className="space-y-2">
+                  <h3 className="text-xl font-semibold border-b pb-2">{replies?.length ?? 0} Replies</h3>
 
                   {isLoadingReplies ? (
                       <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>
                   ) : replies && replies.length > 0 ? (
-                      replies.map(reply => (
-                          <Card key={reply.id} className="glassmorphism">
-                              <CardHeader className="flex-row gap-4 items-start pb-2">
-                                  <Avatar className="h-8 w-8">
-                                      <AvatarFallback>{reply.username ? reply.username.charAt(0).toUpperCase() : '?'}</AvatarFallback>
-                                  </Avatar>
-                                  <div>
-                                      <p className="font-semibold text-primary">{reply.username}</p>
-                                      <p className="text-xs text-muted-foreground">{reply.createdAt ? formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true }) : 'just now'}</p>
-                                  </div>
-                              </CardHeader>
-                              <CardContent>
-                                  <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap text-foreground/90">
-                                      {reply.content}
-                                  </div>
-                              </CardContent>
-                          </Card>
-                      ))
+                      <div className="pt-4 space-y-2">
+                          {replies.map(reply => (
+                              <ReplyCard key={reply.id} reply={reply} />
+                          ))}
+                      </div>
                   ) : (
-                      <p className="text-center text-muted-foreground py-4">No replies yet. Be the first to comment!</p>
+                      <p className="text-center text-muted-foreground py-8">No replies yet. Be the first to comment!</p>
                   )}
               </div>
               
@@ -397,13 +396,6 @@ export default function PostPage() {
                   </Card>
               </div>
             </>
-          ) : (
-             !isLoadingPost && !postError && (
-                <div className="flex flex-col items-center justify-center h-64 text-muted-foreground border-2 border-dashed rounded-lg">
-                    <p className="font-medium">Post not found.</p>
-                    <p className="text-sm mt-1">This discussion may have been moved or deleted.</p>
-                </div>
-             )
           )}
         </div>
       </main>
