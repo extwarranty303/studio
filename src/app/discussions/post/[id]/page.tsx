@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useTransition, useMemo } from 'react';
+import { useEffect, useState, useTransition, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { doc, collection, runTransaction, increment, query, orderBy } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -25,7 +25,6 @@ import {
 } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Footer } from '@/components/app/footer';
 import Link from 'next/link';
@@ -79,7 +78,7 @@ const reportReasons = [
  */
 export default function PostPage() {
   const { firestore } = useFirebase();
-  const { user, userProfile } = useUser();
+  const { user } = useUser();
   const router = useRouter();
   const params = useParams();
   const id = params.id as string;
@@ -91,8 +90,9 @@ export default function PostPage() {
   const [isSummaryPending, startSummaryTransition] = useTransition();
   const [summary, setSummary] = useState('');
   const [showSummaryDialog, setShowSummaryDialog] = useState(false);
-  const [replyContent, setReplyContent] = useState('');
-  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
+  
+  // State for optimistic UI
+  const [optimisticReplies, setOptimisticReplies] = useState<ReplyData[]>([]);
 
   // Mark the post as read in localStorage when the component mounts
   useEffect(() => {
@@ -114,8 +114,15 @@ export default function PostPage() {
   const bookmarkRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'bookmarks', id) : null, [firestore, user, id]);
 
   const { data: post, isLoading: isLoadingPost, error: postError } = useDoc<DiscussionPost>(postRef);
-  const { data: replies, isLoading: isLoadingReplies } = useCollection<ReplyData>(repliesQuery);
+  const { data: repliesFromHook, isLoading: isLoadingReplies } = useCollection<ReplyData>(repliesQuery);
   const { data: bookmarkData, isLoading: isLoadingBookmark } = useDoc<BookmarkDoc>(bookmarkRef);
+
+  // Combine hook data with optimistic data
+  const allReplies = useMemo(() => {
+    const combined = [...(repliesFromHook || []), ...optimisticReplies];
+    const uniqueReplies = Array.from(new Map(combined.map(r => [r.id, r])).values());
+    return uniqueReplies.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }, [repliesFromHook, optimisticReplies]);
 
   // Local optimistic state for bookmarking
   const [isBookmarked, setIsBookmarked] = useState(false);
@@ -125,30 +132,38 @@ export default function PostPage() {
   }, [bookmarkData]);
 
   const nestedReplies = useMemo(() => {
-    if (!replies) return [];
+    if (!allReplies) return [];
     
     const replyMap = new Map<string, NestedReplyData>();
     const rootReplies: NestedReplyData[] = [];
 
     // First pass: create a map of all replies
-    replies.forEach(reply => {
+    allReplies.forEach(reply => {
         replyMap.set(reply.id, { ...reply, children: [] });
     });
 
     // Second pass: build the tree structure
     replyMap.forEach(reply => {
         if (reply.parentId && replyMap.has(reply.parentId)) {
-            replyMap.get(reply.parentId)!.children.push(reply);
+            const parent = replyMap.get(reply.parentId)!;
+            // Prevent adding duplicates
+            if (!parent.children.some(child => child.id === reply.id)) {
+              parent.children.push(reply);
+            }
         } else {
             rootReplies.push(reply);
         }
     });
 
     return rootReplies;
-  }, [replies]);
+  }, [allReplies]);
 
 
   const isLoading = isLoadingPost || isLoadingBookmark || isLoadingReplies;
+
+  const handleReplyPosted = useCallback((newReply: ReplyData) => {
+    setOptimisticReplies(prev => [...prev, newReply]);
+  }, []);
 
   /**
    * Toggles the bookmark status for the current post with an optimistic UI update.
@@ -182,35 +197,6 @@ export default function PostPage() {
   };
   
   /**
-   * Submits a new top-level reply to the current post.
-   */
-  const handlePostReply = async () => {
-      if (!user || !userProfile || !replyContent.trim()) return;
-      setIsSubmittingReply(true);
-
-      const newReply = {
-          content: replyContent,
-          userId: user.uid,
-          username: userProfile.username,
-          createdAt: new Date().toISOString(),
-          photoURL: userProfile.photoURL || null,
-          postId: id,
-          parentId: null
-      };
-      
-      const repliesCollectionRef = collection(firestore, 'discussions', id, 'replies');
-      await addDocumentNonBlocking(repliesCollectionRef, newReply);
-
-      // Award points to the replier
-      const userRef = doc(firestore, 'users', user.uid);
-      await runTransaction(firestore, async (t) => t.update(userRef, { points: increment(2) }));
-      
-      toast({ title: "Reply posted!", description: "You've been awarded 2 points." });
-      setReplyContent('');
-      setIsSubmittingReply(false);
-  };
-
-  /**
    * Handles the AI summarization of the entire discussion thread.
    */
   const handleSummarize = () => {
@@ -222,7 +208,7 @@ export default function PostPage() {
             const result = await summarizeDiscussionThread({
                 title: post.title,
                 originalPostContent: post.content,
-                replies: replies?.map(r => ({ username: r.username, content: r.content })) ?? [],
+                replies: allReplies?.map(r => ({ username: r.username, content: r.content })) ?? [],
             });
             setSummary(result.summary);
         } catch (error) {
@@ -294,7 +280,7 @@ export default function PostPage() {
                                 <DialogContent>
                                     <DialogHeader>
                                         <DialogTitle>AI-Generated Summary</DialogTitle>
-                                        <DialogDescription>A quick overview of the key points in this post.</DialogDescription>
+                                        <DialogDescription>A quick overview of the key points in this discussion.</DialogDescription>
                                     </DialogHeader>
                                     <div className="py-4 prose prose-sm dark:prose-invert max-w-none">
                                         {isSummaryPending ? (
@@ -388,14 +374,14 @@ export default function PostPage() {
 
               {/* Replies Section */}
                 <div className="space-y-2">
-                  <h3 className="text-xl font-semibold border-b pb-2">{replies?.length ?? 0} Replies</h3>
+                  <h3 className="text-xl font-semibold border-b pb-2">{allReplies?.length ?? 0} Replies</h3>
 
                   {isLoadingReplies ? (
                       <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>
                   ) : nestedReplies.length > 0 ? (
-                      <div className="pt-4 space-y-2">
+                      <div className="pt-4 space-y-4">
                           {nestedReplies.map(reply => (
-                              <ReplyCard key={reply.id} reply={reply} postId={id} />
+                              <ReplyCard key={reply.id} reply={reply} postId={id} onReplyPosted={handleReplyPosted} />
                           ))}
                       </div>
                   ) : (
@@ -410,5 +396,3 @@ export default function PostPage() {
     </div>
   );
 }
-
-    

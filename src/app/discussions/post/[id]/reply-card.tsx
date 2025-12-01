@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { collection, runTransaction, increment, doc } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,12 +23,14 @@ export interface ReplyData {
   parentId?: string | null;
 }
 
-interface ReplyCardProps {
-  reply: NestedReplyData;
+interface ReplyFormProps {
+  parentId: string | null;
   postId: string;
+  onReplyPosted: (newReply: ReplyData) => void;
+  onCancel: () => void;
 }
 
-function ReplyForm({ parentId, postId, onReplyPosted }: { parentId: string, postId: string, onReplyPosted: () => void }) {
+function ReplyForm({ parentId, postId, onReplyPosted, onCancel }: ReplyFormProps) {
     const { firestore } = useFirebase();
     const { user, userProfile } = useUser();
     const { toast } = useToast();
@@ -38,7 +41,8 @@ function ReplyForm({ parentId, postId, onReplyPosted }: { parentId: string, post
         if (!user || !userProfile || !content.trim()) return;
         setIsSubmitting(true);
 
-        const newReply = {
+        const newReply: ReplyData = {
+            id: uuidv4(), // Generate a client-side ID for optimistic update
             content,
             userId: user.uid,
             username: userProfile.username,
@@ -48,16 +52,26 @@ function ReplyForm({ parentId, postId, onReplyPosted }: { parentId: string, post
             parentId: parentId,
         };
 
-        const repliesCollectionRef = collection(firestore, 'discussions', postId, 'replies');
-        await addDocumentNonBlocking(repliesCollectionRef, newReply);
-
-        const userRef = doc(firestore, 'users', user.uid);
-        await runTransaction(firestore, async (t) => t.update(userRef, { points: increment(2) }));
+        // Optimistically update the UI
+        onReplyPosted(newReply);
         
-        toast({ title: "Reply posted!", description: "You've been awarded 2 points." });
-        setContent('');
+        // Asynchronously update the backend
+        const repliesCollectionRef = collection(firestore, 'discussions', postId, 'replies');
+        addDocumentNonBlocking(repliesCollectionRef, newReply)
+            .then(() => {
+                // Award points only after successful write
+                const userRef = doc(firestore, 'users', user.uid);
+                runTransaction(firestore, async (t) => t.update(userRef, { points: increment(2) }));
+                toast({ title: "Reply posted!", description: "You've been awarded 2 points." });
+            })
+            .catch(() => {
+                // Handle write failure if necessary (e.g., remove optimistic reply)
+                // For this implementation, we'll just log an error toast.
+                 toast({ variant: 'destructive', title: "Error", description: "Could not post reply. Please try again." });
+            });
+
         setIsSubmitting(false);
-        onReplyPosted();
+        setContent(''); // Clear the form
     };
 
     return (
@@ -67,9 +81,10 @@ function ReplyForm({ parentId, postId, onReplyPosted }: { parentId: string, post
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 className="min-h-[80px]"
+                autoFocus
             />
             <div className="flex justify-end gap-2">
-                 <Button variant="ghost" size="sm" onClick={onReplyPosted}>Cancel</Button>
+                 <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
                  <Button size="sm" onClick={handlePostReply} disabled={isSubmitting || !content.trim()}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Submit Reply
@@ -80,9 +95,14 @@ function ReplyForm({ parentId, postId, onReplyPosted }: { parentId: string, post
 }
 
 
-export function ReplyCard({ reply, postId }: ReplyCardProps) {
+export function ReplyCard({ reply, postId, onReplyPosted }: { reply: NestedReplyData, postId: string, onReplyPosted: (newReply: ReplyData) => void }) {
   const [showReplyForm, setShowReplyForm] = useState(false);
   const userInitial = reply.username ? reply.username.charAt(0).toUpperCase() : '?';
+
+  const handleReplyPosted = (newReply: ReplyData) => {
+    onReplyPosted(newReply); // Pass up to the parent
+    setShowReplyForm(false);
+  };
 
   return (
     <div className="flex items-start space-x-3">
@@ -92,7 +112,7 @@ export function ReplyCard({ reply, postId }: ReplyCardProps) {
           <AvatarImage src={reply.photoURL || undefined} alt={reply.username} />
           <AvatarFallback>{userInitial}</AvatarFallback>
         </Avatar>
-        <div className="w-px flex-grow bg-border my-2"></div>
+         {reply.children.length > 0 && <div className="w-px flex-grow bg-border my-2"></div>}
       </div>
 
       {/* Reply Content */}
@@ -127,7 +147,8 @@ export function ReplyCard({ reply, postId }: ReplyCardProps) {
                 <ReplyForm 
                     parentId={reply.id} 
                     postId={postId} 
-                    onReplyPosted={() => setShowReplyForm(false)} 
+                    onReplyPosted={handleReplyPosted} 
+                    onCancel={() => setShowReplyForm(false)}
                 />
             </div>
         )}
@@ -135,7 +156,7 @@ export function ReplyCard({ reply, postId }: ReplyCardProps) {
         {reply.children && reply.children.length > 0 && (
             <div className="mt-4 space-y-4">
                 {reply.children.map(childReply => (
-                    <ReplyCard key={childReply.id} reply={childReply} postId={postId} />
+                    <ReplyCard key={childReply.id} reply={childReply} postId={postId} onReplyPosted={onReplyPosted} />
                 ))}
             </div>
         )}

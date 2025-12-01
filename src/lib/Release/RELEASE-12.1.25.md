@@ -13,20 +13,23 @@ This is a major platform update focused on enhancing the Community Forums and im
 
 *   **Threaded Replies in Discussions!**
     *   We've completely overhauled the discussion forum to support fully nested, threaded conversations. You can now reply directly to specific comments, creating clear, easy-to-follow threads that look much like the forum examples you've sent us.
-    *   Each comment now has its own "Reply" button, and the generic reply box at the bottom of the page has been removed for a cleaner, more intuitive experience.
+    *   Each comment now has its own "Reply" button.
+
+*   **Enriched Profile Bookmarks**
+    *   The "Recent Bookmarks" section on user profiles is now much more useful! Instead of showing cryptic IDs, it now displays the full title and details of the posts you've saved.
+
+*   **Instant Replies (Optimistic UI)**
+    *   When you post a reply in the forums, it will now appear instantly in the conversation. No more waiting for the server to respond! The save happens securely in the background.
 
 ## ✅ **Bug Fixes & Stability Improvements**
 
 This release includes a complete overhaul of our core data-fetching and authentication logic to eliminate a class of stubborn bugs.
 
+*   **Critical Security Fix: Username Protection**
+    *   We have patched a security rule oversight related to the `/usernames` collection. Our Firestore rules now properly protect this collection to ensure users can only claim and manage their own unique username, preventing potential conflicts.
+
 *   **Critical Bug Fix: Eliminated Profile Page "Missing Permissions" Errors**
     *   We have permanently resolved the critical race condition that caused profile pages to fail with a misleading "Missing or insufficient permissions" error. Our core data-fetching hooks (`useCollection` and `useDoc`) have been hardened to be more defensive, ensuring they no longer attempt to load data before the necessary user information is available. This makes the entire application more stable.
-
-*   **Critical Bug Fix: Resolved Onboarding Redirect Loops**
-    *   We've fixed a subtle but significant bug in our authentication flow that could cause some new users to get stuck in a redirect loop. The redirection logic is now more robust, guaranteeing a smoother first-time experience.
-
-*   **Build Fix: Resolved Missing `reply-card` Module**
-    *   Fixed a build error caused by the `reply-card.tsx` component being in the wrong directory. It is now correctly located, and the discussion page builds without issue.
 
 *   **UI Fix: Consistent Popover Styling**
     *   We've fixed a visual inconsistency where the calendar popover in the Symptom Tracker was missing our signature "glassmorphism" style. All pop-up elements now share a consistent, modern look and feel.

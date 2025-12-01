@@ -8,7 +8,8 @@ import {
   where,
   limit,
   orderBy,
-  collectionGroup,
+  doc,
+  getDoc,
 } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
@@ -23,6 +24,7 @@ import {
   AlertTriangle,
   User,
 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { type UserProfile } from '@/firebase/auth/use-user';
@@ -58,7 +60,12 @@ interface DiscussionPost {
   category: string;
 }
 
-interface BookmarkDoc {
+interface BasicBookmarkDoc {
+    id: string; // This is the postId
+    createdAt: string;
+}
+
+interface EnrichedBookmarkDoc {
   id: string; // This will be the postId
   title: string;
   category: string;
@@ -120,7 +127,7 @@ export default function ProfilePage() {
   }, [firestore, userId]);
   const { data: userPosts, isLoading: isLoadingPosts } = useCollection<DiscussionPost>(postsQuery);
 
-  // 3. Fetch the user's bookmarks
+  // 3. Fetch the user's bookmark IDs
   const bookmarksQuery = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
     return query(
@@ -129,9 +136,42 @@ export default function ProfilePage() {
       limit(5)
     );
   }, [firestore, userId]);
-  const { data: userBookmarks, isLoading: isLoadingBookmarks } = useCollection<BookmarkDoc>(bookmarksQuery);
+  const { data: userBookmarks, isLoading: isLoadingBookmarks } = useCollection<BasicBookmarkDoc>(bookmarksQuery);
 
-  // 4. Fetch user's total symptom count
+  // 4. Enrich bookmarks with post details
+  const [enrichedBookmarks, setEnrichedBookmarks] = useState<EnrichedBookmarkDoc[]>([]);
+  const [isLoadingEnrichedBookmarks, setIsLoadingEnrichedBookmarks] = useState(false);
+  
+  useEffect(() => {
+      if (!userBookmarks || !firestore) return;
+
+      const fetchBookmarkDetails = async () => {
+          setIsLoadingEnrichedBookmarks(true);
+          const promises = userBookmarks.map(async (bookmark) => {
+              const postRef = doc(firestore, 'discussions', bookmark.id);
+              const postSnap = await getDoc(postRef);
+              if (postSnap.exists()) {
+                  const postData = postSnap.data() as DiscussionPost;
+                  return {
+                      id: postSnap.id,
+                      title: postData.title,
+                      category: postData.category,
+                      username: postData.username,
+                      createdAt: bookmark.createdAt,
+                  };
+              }
+              return null;
+          });
+
+          const results = await Promise.all(promises);
+          setEnrichedBookmarks(results.filter((b): b is EnrichedBookmarkDoc => b !== null));
+          setIsLoadingEnrichedBookmarks(false);
+      };
+
+      fetchBookmarkDetails();
+  }, [userBookmarks, firestore]);
+
+  // 5. Fetch user's total symptom count
   const symptomsQuery = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
     return collection(firestore, 'users', userId, 'symptoms');
@@ -139,7 +179,7 @@ export default function ProfilePage() {
   const { data: userSymptoms, isLoading: isLoadingSymptoms } = useCollection(symptomsQuery);
 
 
-  const isLoading = isLoadingUser || isLoadingPosts || isLoadingBookmarks || isLoadingSymptoms;
+  const isLoading = isLoadingUser || isLoadingPosts || isLoadingBookmarks || isLoadingSymptoms || isLoadingEnrichedBookmarks;
 
   // If loading and no user found yet, show a full page loader
   if (isLoadingUser && !userProfile) {
@@ -254,18 +294,18 @@ export default function ProfilePage() {
               </CardHeader>
               <CardContent>
                  <ScrollArea className="h-80">
-                  {isLoadingBookmarks ? (
+                  {isLoadingEnrichedBookmarks ? (
                      <div className="space-y-4">
                         {[...Array(3)].map((_, i) => <div key={i} className="h-16 rounded-md bg-muted/50 animate-pulse" />)}
                      </div>
-                  ) : userBookmarks && userBookmarks.length > 0 ? (
+                  ) : enrichedBookmarks && enrichedBookmarks.length > 0 ? (
                     <div className="space-y-3">
-                      {userBookmarks.map(bookmark => (
+                      {enrichedBookmarks.map(bookmark => (
                         <Link key={bookmark.id} href={`/discussions/post/${bookmark.id}`}>
                            <div className="p-3 hover:bg-accent/50 rounded-md transition-colors border">
-                            <p className="font-semibold text-primary truncate">{bookmark.id.substring(0,20)}...</p>
+                            <p className="font-semibold text-primary truncate">{bookmark.title}</p>
                             <div className="flex justify-between items-center text-xs text-muted-foreground mt-1">
-                                <span/>
+                                <Badge variant="secondary" className="capitalize">{bookmark.category.replace(/-/g, ' ')}</Badge>
                                 <span>{formatDistanceToNow(new Date(bookmark.createdAt), { addSuffix: true })}</span>
                             </div>
                           </div>
@@ -287,4 +327,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
