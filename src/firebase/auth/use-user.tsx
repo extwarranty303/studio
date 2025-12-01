@@ -11,8 +11,7 @@
  * - User profile data from the `/users/{userId}` document in Firestore.
  *
  * It is also responsible for enforcing all authentication-related page routing rules,
- * such as redirecting unauthenticated users, forcing new users to the onboarding page,
- * and protecting admin routes.
+ * such as redirecting unauthenticated users and protecting admin routes.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -32,7 +31,7 @@ export interface UserProfile {
   email: string;
   createdAt: string;
   points?: number;
-  hasCompletedOnboarding?: boolean;
+  hasCompletedOnboarding?: boolean; // This is now legacy but kept for schema flexibility
   firstName?: string;
   lastName?: string;
   city?: string;
@@ -56,7 +55,6 @@ export interface UserAuthState {
   isAdmin: boolean; // True if the user has the 'admin' custom claim.
   isModerator: boolean; // True if the user has the 'moderator' custom claim.
   userProfile: UserProfile | null; // The user's profile data from Firestore.
-  hasCompletedOnboarding: boolean; // A convenient flag derived from the user profile.
 }
 
 // Initialize Firebase services immediately.
@@ -111,8 +109,6 @@ export function useUser(): UserAuthState {
         setClaimsLoading(false);
       });
   }, [user]);
-
-  const hasCompletedOnboarding = !!userProfile?.hasCompletedOnboarding;
   
   // Combine all loading states into a single, convenient flag.
   const isUserLoading = isAuthLoading || (user && (isProfileLoading || isClaimsLoading));
@@ -125,7 +121,6 @@ export function useUser(): UserAuthState {
     }
 
     const isPublicPath = PUBLIC_PATHS.some(path => pathname.startsWith(path));
-    const isOnboardingPath = pathname.startsWith('/onboarding');
     const isAdminPath = pathname.startsWith('/admin');
 
     // Rule 1: If user is not logged in and not on a public page, redirect to auth.
@@ -135,25 +130,19 @@ export function useUser(): UserAuthState {
     }
     
     if (user) {
-      // Rule 2: If user is logged in but hasn't onboarded, force them to onboarding.
-      if (!hasCompletedOnboarding && !isOnboardingPath) {
-        router.push('/onboarding');
-        return;
-      }
-      
-      // Rule 3: If user is onboarded but tries to access auth or onboarding, redirect to home.
-      if (hasCompletedOnboarding && (isPublicPath || isOnboardingPath)) {
+      // Rule 2: If a logged-in user tries to access an auth page, redirect to home.
+      if (isPublicPath) {
         router.push('/');
         return;
       }
 
-      // Rule 4: If a non-admin tries to access an admin page, redirect home.
+      // Rule 3: If a non-admin tries to access an admin page, redirect home.
       if (!isAdmin && isAdminPath) {
         router.push('/');
         return;
       }
     }
-  }, [user, isUserLoading, hasCompletedOnboarding, isAdmin, pathname, router]);
+  }, [user, isUserLoading, isAdmin, pathname, router]);
 
 
   // Memoize the final returned object to prevent unnecessary re-renders in consuming components.
@@ -165,8 +154,9 @@ export function useUser(): UserAuthState {
       isAdmin,
       isModerator,
       userProfile: userProfile ?? null,
-      hasCompletedOnboarding,
     }),
-    [user, isUserLoading, userError, isAdmin, isModerator, userProfile, hasCompletedOnboarding]
+    [user, isUserLoading, userError, isAdmin, isModerator, userProfile]
   );
 }
+
+    

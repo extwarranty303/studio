@@ -1,10 +1,71 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow all reads and writes to all documents for testing purposes.
-    // This is not secure for a production environment.
-    match /{document=**} {
-      allow read, write: if true;
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isModerator() {
+      return isSignedIn() && request.auth.token.moderator == true;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId);
+      allow update: if isAdmin() || 
+                      (isOwner(userId) && !('roles' in request.resource.data));
+      allow delete: if isExistingOwner(userId) || isAdmin();
+
+      match /symptoms/{symptomId} {
+        allow get, list, create, update, delete: if isOwner(userId);
+      }
+
+      match /bookmarks/{postId} {
+        allow get, list, create, delete: if isOwner(userId);
+      }
+    }
+
+    match /discussions/{discussionId} {
+      allow read, list: if isSignedIn();
+      allow create: if isOwner(request.resource.data.userId)
+                    && request.resource.data.category is string
+                    && request.resource.data.category.size() > 0;
+      allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+
+      match /reports/{reportId} {
+        allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
+        allow read, list, delete: if isSignedIn() && (isAdmin() || isModerator());
+        allow update: if false;
+      }
+
+      match /replies/{replyId} {
+        allow read, list: if isSignedIn();
+        allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+        allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+      }
+    }
+
+    match /usernames/{username} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isOwner(resource.data.uid);
     }
   }
 }
+
+    
