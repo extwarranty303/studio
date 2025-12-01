@@ -209,6 +209,8 @@ service cloud.firestore {
     match /discussions/{discussionId} {
 // Public read (get + list)
 allow get, list: if true;
+allow create: if true;
+allow update, delete: if true;
 
 // Keep create/update/delete restricted
 allow create: if isOwner(request.resource.data.userId)
