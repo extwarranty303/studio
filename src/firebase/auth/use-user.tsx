@@ -1,3 +1,4 @@
+
 'use client';
 /**
  * @fileoverview Authentication and profile hook for Chiari Connects.
@@ -155,3 +156,5 @@ export function useUser(): UserAuthState {
     [user, isUserLoading, userError, isAdmin, isModerator, userProfile, hasCompletedOnboarding]
   );
 }
+
+    

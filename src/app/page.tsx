@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Loader2, Activity, MessageSquare, Shield } from 'lucide-react';
@@ -129,3 +130,5 @@ export default function MainPage() {
     </div>
   );
 }
+
+    
