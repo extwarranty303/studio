@@ -1,3 +1,4 @@
+
 import type {Metadata} from 'next';
 import { Toaster } from "@/components/ui/toaster"
 import './globals.css';
@@ -19,6 +20,7 @@ import { FirebaseClientProvider } from '@/firebase/client-provider';
  *   notifications (e.g., success messages, errors) throughout the application.
  */
 
+// SEO metadata for the application, with a template for page-specific titles.
 export const metadata: Metadata = {
   title: {
     default: 'Chiari Connects | #1 Chiari Malformation Forum & Symptom Tracker',
@@ -43,9 +45,11 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased flex flex-col min-h-screen">
+        {/* FirebaseClientProvider ensures Firebase is initialized only once on the client */}
         <FirebaseClientProvider>
           <div className="flex-1">{children}</div>
         </FirebaseClientProvider>
+        {/* Toaster component handles all toast notifications globally */}
         <Toaster />
       </body>
     </html>

@@ -25,6 +25,7 @@ import { Logo } from './logo';
  * - **Desktop Navigation**: Shows primary navigation links (Community, Symptom Tracker) on larger screens.
  * - **Mobile Navigation**: On smaller screens, it collapses navigation into a slide-out sheet menu for better usability.
  * - **User Authentication**: Displays a "Sign In" button for unauthenticated users and the UserNav component for logged-in users.
+ * - **Placeholder Actions**: Includes "Upload" and "Download" buttons that are part of a legacy design and are currently non-functional.
  *
  * @param {AppHeaderProps} props - The props for the AppHeader component.
  * @param {() => void} props.onUploadClick - Callback function for the placeholder upload button.
@@ -72,6 +73,7 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
       </div>
       
       <div className="flex items-center gap-4">
+        {/* Placeholder legacy action buttons */}
         {showActions && (
           <div className="hidden md:flex items-center gap-2">
             <Button variant="outline" onClick={onUploadClick}>
@@ -85,6 +87,7 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
           </div>
         )}
 
+        {/* Display UserNav if logged in, otherwise a Sign In button */}
         {user ? (
             <UserNav />
         ) : (
@@ -96,7 +99,7 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
              </Button>
         )}
         
-        {/* Mobile Navigation */}
+        {/* Mobile Navigation Sheet */}
         <div className="md:hidden">
             <Sheet>
                 <SheetTrigger asChild>
@@ -130,6 +133,7 @@ export function AppHeader({ onUploadClick, onDownloadClick, showActions = true }
                                 Symptom Tracker
                             </Link>
                         </Button>
+                         {/* Placeholder legacy action buttons for mobile */}
                          {showActions && (
                             <>
                                 <Button variant="outline" onClick={onUploadClick} className="justify-start">

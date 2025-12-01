@@ -1,13 +1,18 @@
 
 'use client';
+
 /**
- * @fileoverview Authentication and profile hook for Chiari Connects.
- * 
- * Responsibilities:
- * - Expose Firebase Auth user and loading/error states.
- * - Read and expose admin/moderator custom claims from the ID token.
- * - Provide a structured `UserProfile` object from Firestore.
- * - Manage and enforce routing rules for authentication and user onboarding.
+ * @fileoverview This hook is the central point for managing user authentication state,
+ * custom claims (roles), and profile data for the Chiari Connects application.
+ *
+ * It combines several pieces of asynchronous data into a single, easy-to-use hook:
+ * - Firebase Auth state from `react-firebase-hooks/auth`.
+ * - Custom claims (like `admin` or `moderator`) from the user's ID token.
+ * - User profile data from the `/users/{userId}` document in Firestore.
+ *
+ * It is also responsible for enforcing all authentication-related page routing rules,
+ * such as redirecting unauthenticated users, forcing new users to the onboarding page,
+ * and protecting admin routes.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -17,6 +22,10 @@ import { doc } from 'firebase/firestore';
 
 import { initializeFirebase, useDoc, useMemoFirebase } from '@/firebase';
 
+/**
+ * Defines the complete shape of a user's profile document as stored in Firestore.
+ * This interface should be kept in sync with the `User` entity in `backend.json`.
+ */
 export interface UserProfile {
   id: string;
   username: string;
@@ -36,19 +45,30 @@ export interface UserProfile {
   };
 }
 
+/**
+ * Defines the shape of the object returned by the `useUser` hook.
+ * This provides a single, consolidated view of the user's authentication and data state.
+ */
 export interface UserAuthState {
-  user: any | null;
-  isUserLoading: boolean;
-  userError: Error | null;
-  isAdmin: boolean;
-  isModerator: boolean;
-  userProfile: UserProfile | null;
-  hasCompletedOnboarding: boolean;
+  user: any | null; // The raw Firebase Auth user object.
+  isUserLoading: boolean; // A single flag that is true until auth, claims, and profile are all loaded.
+  userError: Error | null; // Any error from the auth state hook.
+  isAdmin: boolean; // True if the user has the 'admin' custom claim.
+  isModerator: boolean; // True if the user has the 'moderator' custom claim.
+  userProfile: UserProfile | null; // The user's profile data from Firestore.
+  hasCompletedOnboarding: boolean; // A convenient flag derived from the user profile.
 }
 
+// Initialize Firebase services immediately.
 const { auth, firestore } = initializeFirebase();
+
+// Define paths that are publicly accessible without authentication.
 const PUBLIC_PATHS = ['/auth'];
 
+/**
+ * The primary hook for accessing user authentication and profile data.
+ * @returns {UserAuthState} The consolidated user state object.
+ */
 export function useUser(): UserAuthState {
   const [user, isAuthLoading, userError] = useAuthState(auth);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -58,6 +78,7 @@ export function useUser(): UserAuthState {
   const router = useRouter();
   const pathname = usePathname();
 
+  // Memoize the Firestore document reference for the user's profile.
   const userProfileRef = useMemoFirebase(() => {
     if (!user) return null;
     return doc(firestore, 'users', user.uid);
@@ -65,6 +86,7 @@ export function useUser(): UserAuthState {
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   
+  // Effect to fetch and decode custom claims from the user's ID token.
   useEffect(() => {
     if (!user) {
       setClaimsLoading(false);
@@ -74,6 +96,7 @@ export function useUser(): UserAuthState {
     }
     
     setClaimsLoading(true);
+    // Force a token refresh to ensure we have the latest claims.
     user.getIdTokenResult(true) 
       .then((idTokenResult: { claims: { [x: string]: any; }; }) => {
         setIsAdmin(!!idTokenResult.claims.admin);
@@ -91,8 +114,10 @@ export function useUser(): UserAuthState {
 
   const hasCompletedOnboarding = !!userProfile?.hasCompletedOnboarding;
   
+  // Combine all loading states into a single, convenient flag.
   const isUserLoading = isAuthLoading || (user && (isProfileLoading || isClaimsLoading));
 
+  // Effect for handling all authentication-based routing logic.
   useEffect(() => {
     // Wait until all user loading is complete before evaluating redirects.
     if (isUserLoading) {
@@ -103,26 +128,26 @@ export function useUser(): UserAuthState {
     const isOnboardingPath = pathname.startsWith('/onboarding');
     const isAdminPath = pathname.startsWith('/admin');
 
-    // If user is not logged in and not on a public page, redirect to auth.
+    // Rule 1: If user is not logged in and not on a public page, redirect to auth.
     if (!user && !isPublicPath) {
       router.push('/auth');
       return;
     }
     
     if (user) {
-      // If user is logged in but hasn't onboarded, force them to onboarding.
+      // Rule 2: If user is logged in but hasn't onboarded, force them to onboarding.
       if (!hasCompletedOnboarding && !isOnboardingPath) {
         router.push('/onboarding');
         return;
       }
       
-      // If user is onboarded but tries to access auth or onboarding, redirect them to the home page.
+      // Rule 3: If user is onboarded but tries to access auth or onboarding, redirect to home.
       if (hasCompletedOnboarding && (isPublicPath || isOnboardingPath)) {
         router.push('/');
         return;
       }
 
-      // If a non-admin tries to access an admin page, redirect them home.
+      // Rule 4: If a non-admin tries to access an admin page, redirect home.
       if (!isAdmin && isAdminPath) {
         router.push('/');
         return;
@@ -131,6 +156,7 @@ export function useUser(): UserAuthState {
   }, [user, isUserLoading, hasCompletedOnboarding, isAdmin, pathname, router]);
 
 
+  // Memoize the final returned object to prevent unnecessary re-renders in consuming components.
   return useMemo(
     () => ({
       user,

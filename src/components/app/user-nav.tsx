@@ -26,13 +26,13 @@ import { useRouter } from 'next/navigation';
 
 /**
  * @fileoverview UserNav component displays the user's avatar and a dropdown menu
- * for user-related actions.
+ * for user-related actions like navigation and signing out.
  *
  * It fetches the user's profile from Firestore to display their username and correctly
- * determines the avatar fallback initial.
+ * determines the avatar fallback initial. It also handles loading states gracefully.
  */
 
-// Defines the shape of the user profile data stored in Firestore.
+// Defines the shape of the user profile data needed by this component.
 interface UserProfile {
   username: string;
 }
@@ -41,7 +41,7 @@ interface UserProfile {
  * The main UserNav component. It handles different UI states based on
  * the user's authentication status (loading, authenticated, or not authenticated).
  *
- * @returns {React.ReactElement} A user navigation component.
+ * @returns {React.ReactElement | null} A user navigation component or null if no user is logged in.
  */
 export function UserNav() {
   const { firestore, auth } = useFirebase();
@@ -57,6 +57,9 @@ export function UserNav() {
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   
+  /**
+   * Handles the sign-out process, including showing feedback to the user.
+   */
   const handleSignOut = async () => {
     try {
       await signOut(auth);
@@ -64,6 +67,7 @@ export function UserNav() {
         title: 'Signed Out',
         description: 'You have been successfully signed out.',
       });
+      // Force a redirect to the auth page after signing out.
       router.push('/auth');
     } catch (error) {
       console.error('Error signing out:', error);
@@ -80,12 +84,15 @@ export function UserNav() {
     return <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />;
   }
   
+  // Do not render anything if the user is not authenticated.
   if (!user) {
     return null;
   }
 
-  // Determine the fallback initial for the avatar.
-  const userInitial = userProfile?.username ? userProfile.username.charAt(0).toUpperCase() : (user.email ? user.email.charAt(0).toUpperCase() : '?');
+  // Determine the fallback initial for the avatar, ensuring there's always a valid character.
+  const userInitial = userProfile?.username 
+    ? userProfile.username.charAt(0).toUpperCase() 
+    : (user.email ? user.email.charAt(0).toUpperCase() : '?');
 
   // Render the user avatar and dropdown menu for an authenticated user.
   return (
@@ -93,7 +100,7 @@ export function UserNav() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
           <Avatar className="h-9 w-9">
-            <AvatarImage src={user.photoURL ?? ''} alt={userProfile?.username ?? 'User'} />
+            <AvatarImage src={user.photoURL ?? ''} alt={userProfile?.username ?? 'User avatar'} />
             <AvatarFallback>{userInitial}</AvatarFallback>
           </Avatar>
         </Button>

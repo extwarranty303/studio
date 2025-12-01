@@ -1,3 +1,4 @@
+
 # New Issues & Findings Log (12.1.25)
 
 **Analysis Date:** 2024-08-01

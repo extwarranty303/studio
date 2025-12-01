@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { DocumentReference, onSnapshot, FirestoreError } from 'firebase/firestore';
@@ -18,7 +19,9 @@ export interface UseDocResult<T> {
 }
 
 /**
- * Validates that a Firestore path doesn't contain undefined segments
+ * Validates that a Firestore path doesn't contain `undefined`, `null`, or empty segments.
+ * @param {string | undefined} path - The Firestore path to validate.
+ * @returns An object indicating if the path is valid and a reason if it's not.
  */
 function isValidFirestorePath(path: string | undefined): { valid: boolean; reason?: string } {
   if (!path) {
@@ -33,8 +36,8 @@ function isValidFirestorePath(path: string | undefined): { valid: boolean; reaso
     return { valid: false, reason: `Path contains empty segments: ${path}` };
   }
 
-  // A document path must have an even number of segments.
   const segments = path.split('/').filter(s => s);
+  // A document path must have an even number of segments.
    if (segments.length % 2 !== 0) {
       return { 
         valid: false, 
@@ -57,11 +60,11 @@ function isValidFirestorePath(path: string | undefined): { valid: boolean; reaso
 
 
 /**
- * A React hook to fetch a single Firestore document in real-time.
+ * A React hook to fetch a single Firestore document in real-time with robust error handling.
  *
  * @template T The type of the document data.
  * @param {DocumentReference<T> | null} memoizedDocRef - A memoized Firestore document reference.
- *   MUST be wrapped in `useMemoFirebase` to prevent re-renders.
+ *   **CRITICAL**: This object MUST be wrapped in `useMemoFirebase` to prevent infinite re-renders. The hook will throw an error if it's not.
  * @returns {UseDocResult<T>} An object containing the document data, loading state, and error.
  */
 export function useDoc<T = any>(
@@ -69,6 +72,8 @@ export function useDoc<T = any>(
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
+  // This is a critical safeguard. If the doc ref isn't memoized, React's re-render cycle will
+  // create a new object on every render, causing an infinite loop in the `useEffect` below.
   if (memoizedDocRef && !memoizedDocRef.__memo) {
     throw new Error(
       `The document reference for path "${memoizedDocRef.path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`
@@ -76,16 +81,19 @@ export function useDoc<T = any>(
   }
 
   const [data, setData] = useState<StateDataType>(null);
+  // Default isLoading to true to handle the initial render state correctly.
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   
+  // Use a ref to track if the component is still mounted.
   const isMountedRef = useRef(true);
 
   useEffect(() => {
     isMountedRef.current = true;
-    setError(null); // Reset error state on new query
+    setError(null); // Reset error state on each new execution.
 
-    // If the doc ref is not ready, exit early.
+    // If the doc ref is not ready (e.g., waiting for a user ID), exit early.
+    // This is the core fix for the race condition.
     if (!memoizedDocRef) {
       if (isMountedRef.current) {
         setIsLoading(false);
@@ -94,6 +102,7 @@ export function useDoc<T = any>(
       return;
     }
     
+    // Validate the path to prevent invalid queries.
     const pathValidation = isValidFirestorePath(memoizedDocRef.path);
 
     if (!pathValidation.valid) {
@@ -111,6 +120,7 @@ export function useDoc<T = any>(
       return;
     }
 
+    // Set loading to true now that we have a valid reference and are about to subscribe.
     if (isMountedRef.current) {
       setIsLoading(true);
     }
@@ -118,11 +128,12 @@ export function useDoc<T = any>(
     const unsubscribe = onSnapshot(
       memoizedDocRef,
       (snapshot) => {
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current) return; // Prevent state updates if unmounted.
         
         if (snapshot.exists()) {
           setData({ id: snapshot.id, ...snapshot.data() } as WithId<T>);
         } else {
+          // The document does not exist.
           setData(null);
         }
         setError(null);
@@ -131,6 +142,7 @@ export function useDoc<T = any>(
       (err: FirestoreError) => {
         if (!isMountedRef.current) return;
         
+        // Create a rich, contextual error for better debugging.
         const contextualError = new FirestorePermissionError({
           operation: 'get',
           path: memoizedDocRef.path,
@@ -140,15 +152,17 @@ export function useDoc<T = any>(
         setData(null);
         setIsLoading(false);
 
+        // Emit the error globally for the Next.js overlay.
         errorEmitter.emit('permission-error', contextualError);
       }
     );
 
+    // Cleanup function to unsubscribe from the listener on component unmount.
     return () => {
       isMountedRef.current = false;
       unsubscribe();
     };
-  }, [memoizedDocRef]);
+  }, [memoizedDocRef]); // The effect re-runs only when the memoized reference object changes.
 
   return { data, isLoading, error };
 }
