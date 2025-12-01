@@ -75,11 +75,11 @@ export function useUser(): UserAuthState {
     
     setClaimsLoading(true);
     user.getIdTokenResult(true) 
-      .then((idTokenResult) => {
+      .then((idTokenResult: { claims: { [x: string]: any; }; }) => {
         setIsAdmin(!!idTokenResult.claims.admin);
         setIsModerator(!!idTokenResult.claims.moderator);
       })
-      .catch((error) => {
+      .catch((error: any) => {
         console.error("Error fetching user claims:", error);
         setIsAdmin(false);
         setIsModerator(false);
