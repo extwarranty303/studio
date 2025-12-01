@@ -1,3 +1,4 @@
+
 'use server';
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
@@ -42,5 +43,3 @@ export const createUserProfile = functions.auth.user().onCreate(async (user) => 
     transaction.set(usernameRef, { uid: user.uid });
   });
 });
-
-    

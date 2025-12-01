@@ -76,7 +76,8 @@ service cloud.firestore {
     // ------------------------------------------------------------------------
     match /usernames/{username} {
       allow read: if true; // Publicly readable to check for existence
-      allow create, update, delete: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isOwner(resource.data.uid);
     }
 
     /**
@@ -95,17 +96,10 @@ service cloud.firestore {
       allow create: if isOwner(userId);
       // Admins can update any user's document.
       // Users can only update their own, and cannot change their roles or username.
-      // The hasCompletedOnboarding flag can only be set to true by the user.
       allow update: if isAdmin() || 
                       (isOwner(userId) 
                         && !('roles' in request.resource.data) 
                         && request.resource.data.username == resource.data.username
-                        && (
-                            // Allow update if onboarding is already complete
-                            resource.data.hasCompletedOnboarding == true ||
-                            // Or if this update is completing the onboarding
-                            request.resource.data.hasCompletedOnboarding == true
-                           )
                       );
       // An owner can delete their own account, or an admin can.
       allow delete: if isExistingOwner(userId) || isAdmin();
@@ -207,7 +201,7 @@ service cloud.firestore {
      */
     match /discussions/{discussionId} {
       // Allow any signed-in user to read (get, list) all discussions and replies.
-      allow read: if isSignedIn();
+      allow read, list: if isSignedIn();
       
       // Allow creation of a post if the user is the owner and provides a valid category.
       allow create: if isOwner(request.resource.data.userId)
