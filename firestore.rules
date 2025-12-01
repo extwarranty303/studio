@@ -40,8 +40,11 @@ service cloud.firestore {
       }
     }
 
+    // This block allows querying the entire 'discussions' collection.
     match /discussions/{discussionId} {
-      allow read, list: if isSignedIn();
+      allow list, get: if isSignedIn(); // Allow reading documents and listing the collection
+      
+      // Rules for individual documents below
       allow create: if isOwner(request.resource.data.userId)
                     && request.resource.data.category is string
                     && request.resource.data.category.size() > 0;
@@ -67,5 +70,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
