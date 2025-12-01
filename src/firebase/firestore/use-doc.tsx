@@ -83,12 +83,12 @@ export function useDoc<T = any>(
 
   useEffect(() => {
     isMountedRef.current = true;
+    setError(null); // Reset error state on new query
 
     if (!memoizedDocRef) {
       if (isMountedRef.current) {
         setIsLoading(false);
         setData(null);
-        setError(null);
       }
       return;
     }
@@ -112,7 +112,6 @@ export function useDoc<T = any>(
 
     if (isMountedRef.current) {
       setIsLoading(true);
-      setError(null); // Reset error state on new query
     }
 
     const unsubscribe = onSnapshot(
