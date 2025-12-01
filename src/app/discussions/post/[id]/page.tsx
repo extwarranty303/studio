@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { doc, collection, runTransaction, increment, query, orderBy } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -58,6 +58,10 @@ interface BookmarkDoc {
     postId: string;
     userId: string;
     createdAt: string;
+}
+
+export interface NestedReplyData extends ReplyData {
+    children: NestedReplyData[];
 }
 
 // Standard reasons for reporting a post.
@@ -120,6 +124,30 @@ export default function PostPage() {
       setIsBookmarked(!!bookmarkData);
   }, [bookmarkData]);
 
+  const nestedReplies = useMemo(() => {
+    if (!replies) return [];
+    
+    const replyMap = new Map<string, NestedReplyData>();
+    const rootReplies: NestedReplyData[] = [];
+
+    // First pass: create a map of all replies
+    replies.forEach(reply => {
+        replyMap.set(reply.id, { ...reply, children: [] });
+    });
+
+    // Second pass: build the tree structure
+    replyMap.forEach(reply => {
+        if (reply.parentId && replyMap.has(reply.parentId)) {
+            replyMap.get(reply.parentId)!.children.push(reply);
+        } else {
+            rootReplies.push(reply);
+        }
+    });
+
+    return rootReplies;
+  }, [replies]);
+
+
   const isLoading = isLoadingPost || isLoadingBookmark || isLoadingReplies;
 
   /**
@@ -154,7 +182,7 @@ export default function PostPage() {
   };
   
   /**
-   * Submits a new reply to the current post.
+   * Submits a new top-level reply to the current post.
    */
   const handlePostReply = async () => {
       if (!user || !userProfile || !replyContent.trim()) return;
@@ -165,7 +193,9 @@ export default function PostPage() {
           userId: user.uid,
           username: userProfile.username,
           createdAt: new Date().toISOString(),
-          photoURL: userProfile.photoURL || null
+          photoURL: userProfile.photoURL || null,
+          postId: id,
+          parentId: null
       };
       
       const repliesCollectionRef = collection(firestore, 'discussions', id, 'replies');
@@ -362,10 +392,10 @@ export default function PostPage() {
 
                   {isLoadingReplies ? (
                       <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>
-                  ) : replies && replies.length > 0 ? (
+                  ) : nestedReplies.length > 0 ? (
                       <div className="pt-4 space-y-2">
-                          {replies.map(reply => (
-                              <ReplyCard key={reply.id} reply={reply} />
+                          {nestedReplies.map(reply => (
+                              <ReplyCard key={reply.id} reply={reply} postId={id} />
                           ))}
                       </div>
                   ) : (
