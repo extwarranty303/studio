@@ -94,7 +94,7 @@ export function useCollection<T = any>(
 
   useEffect(() => {
     isMountedRef.current = true;
-    setError(null); // CRITICAL FIX: Reset error state on every run.
+    setError(null); // Reset error state on every new execution.
 
     if (!memoizedQuery) {
         if (isMountedRef.current) {
@@ -104,7 +104,6 @@ export function useCollection<T = any>(
         return;
     }
     
-    // For collectionGroup queries, path does not exist, so we check for _query.collectionId
     const queryPath = (memoizedQuery as any).path ?? (memoizedQuery as any)._query?.collectionId;
     const pathValidation = isValidFirestorePath(queryPath);
     
@@ -118,6 +117,7 @@ export function useCollection<T = any>(
       return;
     }
     
+    // Set loading to true when a valid query is provided and we are about to subscribe.
     if (isMountedRef.current) {
       setIsLoading(true);
     }
