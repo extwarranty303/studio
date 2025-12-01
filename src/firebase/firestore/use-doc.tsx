@@ -20,29 +20,41 @@ export interface UseDocResult<T> {
 /**
  * Validates that a Firestore path doesn't contain undefined segments
  */
-function isValidFirestorePath(path: string | undefined): boolean {
-  if (!path) return false;
+function isValidFirestorePath(path: string | undefined): { valid: boolean; reason?: string } {
+  if (!path) {
+    return { valid: false, reason: 'Path is null or undefined' };
+  }
   
   if (path.includes('undefined')) {
-    console.error('Invalid Firestore path detected:', path);
-    return false;
+    return { valid: false, reason: `Path contains "undefined": ${path}` };
   }
   
   if (path.includes('//')) {
-    console.error('Invalid Firestore path with empty segments:', path);
-    return false;
+    return { valid: false, reason: `Path contains empty segments: ${path}` };
+  }
+
+  // A document path must have an even number of segments.
+  const segments = path.split('/').filter(s => s);
+   if (segments.length % 2 !== 0) {
+      return { 
+        valid: false, 
+        reason: `Invalid document path: "${path}". Document paths must have an even number of segments.`
+      };
   }
   
-  const segments = path.split('/');
-  for (const segment of segments) {
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
     if (!segment || segment.trim() === '' || segment === 'undefined' || segment === 'null') {
-      console.error('Invalid Firestore path segment:', segment, 'in path:', path);
-      return false;
+      return { 
+        valid: false, 
+        reason: `Invalid segment at position ${i}: "${segment}" in path: ${path}` 
+      };
     }
   }
   
-  return true;
+  return { valid: true };
 }
+
 
 /**
  * A React hook to fetch a single Firestore document in real-time.
@@ -80,12 +92,11 @@ export function useDoc<T = any>(
       }
       return;
     }
+    
+    const pathValidation = isValidFirestorePath(memoizedDocRef.path);
 
-    if (!isValidFirestorePath(memoizedDocRef.path)) {
-      const pathError = new Error(
-        `Invalid document reference path: "${memoizedDocRef.path}". ` +
-        `Path contains undefined, null, or empty segments.`
-      );
+    if (!pathValidation.valid) {
+      const pathError = new Error(`Invalid document reference: ${pathValidation.reason}`);
       console.error('Firestore Path Validation Failed:', {
         path: memoizedDocRef.path,
         stack: new Error().stack
@@ -101,6 +112,7 @@ export function useDoc<T = any>(
 
     if (isMountedRef.current) {
       setIsLoading(true);
+      setError(null); // Reset error state on new query
     }
 
     const unsubscribe = onSnapshot(

@@ -41,7 +41,15 @@ function isValidFirestorePath(path: string | undefined): { valid: boolean; reaso
     return { valid: false, reason: `Path contains empty segments: ${path}` };
   }
   
-  const segments = path.split('/');
+  // A collection path must have an odd number of segments.
+  const segments = path.split('/').filter(s => s);
+  if (segments.length % 2 === 0) {
+      return { 
+        valid: false, 
+        reason: `Invalid collection path: "${path}". Collection paths must have an odd number of segments.`
+      };
+  }
+
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
     if (!segment || segment.trim() === '' || segment === 'undefined' || segment === 'null') {
@@ -112,6 +120,7 @@ export function useCollection<T = any>(
     
     if (isMountedRef.current) {
       setIsLoading(true);
+      setError(null); // Reset error state on new query
     }
 
     const unsubscribe = onSnapshot(
