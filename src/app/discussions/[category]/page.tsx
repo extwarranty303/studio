@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -127,7 +128,7 @@ export default function CategoryPage() {
                       <CardHeader>
                         <CardTitle className="text-xl group-hover:text-primary transition-colors">{post.title}</CardTitle>
                         <CardDescription>
-                          Posted by <span className="font-semibold text-primary">{post.username}</span> • {formatDistanceToNow(new Date(post.createdAt), { addSuffix: true })}
+                          Posted by <span className="font-semibold text-primary">{post.username}</span> • {post.createdAt ? formatDistanceToNow(new Date(post.createdAt), { addSuffix: true }) : 'just now'}
                         </CardDescription>
                       </CardHeader>
                       <CardContent>

@@ -322,7 +322,7 @@ export default function PostPage() {
                             <span className="capitalize">{post.category.replace(/-/g, ' ')}</span>
                          </div>
                          <div className="flex items-center gap-2 text-muted-foreground">
-                            <span>{format(new Date(post.createdAt), 'MMMM d, yyyy')}</span>
+                            <span>{post.createdAt ? format(new Date(post.createdAt), 'MMMM d, yyyy') : ''}</span>
                          </div>
                       </CardDescription>
                     </CardHeader>
@@ -355,11 +355,11 @@ export default function PostPage() {
                           <Card key={reply.id} className="glassmorphism">
                               <CardHeader className="flex-row gap-4 items-start pb-2">
                                   <Avatar className="h-8 w-8">
-                                      <AvatarFallback>{reply.username.charAt(0).toUpperCase()}</AvatarFallback>
+                                      <AvatarFallback>{reply.username ? reply.username.charAt(0).toUpperCase() : '?'}</AvatarFallback>
                                   </Avatar>
                                   <div>
                                       <p className="font-semibold text-primary">{reply.username}</p>
-                                      <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true })}</p>
+                                      <p className="text-xs text-muted-foreground">{reply.createdAt ? formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true }) : 'just now'}</p>
                                   </div>
                               </CardHeader>
                               <CardContent>
