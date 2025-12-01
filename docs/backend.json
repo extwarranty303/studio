@@ -290,6 +290,40 @@
         "createdAt"
       ]
     },
+    "Reply": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Reply",
+      "type": "object",
+      "description": "Represents a single reply to a discussion post.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the reply."
+        },
+        "postId": {
+          "type": "string",
+          "description": "Reference to the parent DiscussionPost."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who created the reply."
+        },
+        "username": {
+          "type": "string",
+          "description": "The username of the user who created the reply."
+        },
+        "content": {
+          "type": "string",
+          "description": "The content of the reply."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp indicating when the reply was created."
+        }
+      },
+      "required": ["id", "postId", "userId", "username", "content", "createdAt"]
+    },
     "Bookmark": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "Bookmark",
@@ -512,6 +546,26 @@
             {
               "name": "reportId",
               "description": "The unique identifier for the report."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/discussions/{discussionId}/replies/{replyId}",
+        "definition": {
+          "entityName": "Reply",
+          "schema": {
+            "$ref": "#/backend/entities/Reply"
+          },
+          "description": "Stores replies to a discussion post. Readable by all authenticated users.",
+          "params": [
+            {
+              "name": "discussionId",
+              "description": "The ID of the parent discussion post."
+            },
+            {
+              "name": "replyId",
+              "description": "The unique identifier for the reply."
             }
           ]
         }

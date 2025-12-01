@@ -196,6 +196,16 @@ service cloud.firestore {
         // Reports cannot be modified once created.
         allow update: if false;
       }
+
+      // --- Post Reply Rules (Nested Subcollection) ---
+      match /replies/{replyId} {
+        // Any authenticated user can read replies.
+        allow read: if isSignedIn();
+        // Any authenticated user can create a reply, as long as they are the author.
+        allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+        // Only the reply author, an admin, or a moderator can update or delete a reply.
+        allow update, delete: if isOwner(resource.data.userId) || isAdmin() || isModerator();
+      }
     }
   }
 }
