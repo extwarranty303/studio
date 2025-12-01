@@ -16,7 +16,6 @@ import { useRouter, usePathname } from 'next/navigation';
 import { doc } from 'firebase/firestore';
 
 import { initializeFirebase, useDoc, useMemoFirebase } from '@/firebase';
-import { Loader2 } from 'lucide-react';
 
 export interface UserProfile {
   id: string;
@@ -131,16 +130,6 @@ export function useUser(): UserAuthState {
     }
   }, [user, isUserLoading, hasCompletedOnboarding, isAdmin, pathname, router]);
 
-  const AuthAwareLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    if (isUserLoading) {
-        return (
-            <div className="flex h-screen w-full items-center justify-center bg-background">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        );
-    }
-    return <>{children}</>;
-  };
 
   return useMemo(
     () => ({
@@ -151,10 +140,7 @@ export function useUser(): UserAuthState {
       isModerator,
       userProfile: userProfile ?? null,
       hasCompletedOnboarding,
-      AuthAwareLayout
     }),
     [user, isUserLoading, userError, isAdmin, isModerator, userProfile, hasCompletedOnboarding]
   );
 }
-
-    
