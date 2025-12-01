@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Query,
   onSnapshot,
@@ -52,13 +51,21 @@ export function useCollection<T = any>(
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
+  
+  // CRITICAL FIX: Use ref to track mount state
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    // Reset mounted state
+    isMountedRef.current = true;
+
     // If the query is not ready, do nothing and wait.
     if (!memoizedQuery) {
-      setIsLoading(false);
-      setData(null);
-      setError(null);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+        setData(null);
+        setError(null);
+      }
       return;
     }
     
@@ -66,23 +73,33 @@ export function useCollection<T = any>(
     const path = (memoizedQuery as any).path;
     if (path && path.includes('undefined')) {
         const pathError = new Error(`Invalid query: path contains undefined segment (${path})`);
-        setError(pathError);
-        setIsLoading(false);
-        setData(null);
+        if (isMountedRef.current) {
+          setError(pathError);
+          setIsLoading(false);
+          setData(null);
+        }
         return;
     }
 
-    setIsLoading(true);
+    if (isMountedRef.current) {
+      setIsLoading(true);
+    }
 
     const unsubscribe = onSnapshot(
       memoizedQuery,
       (snapshot: QuerySnapshot<DocumentData>) => {
+        // CRITICAL FIX: Only update state if component is still mounted
+        if (!isMountedRef.current) return;
+        
         const results: ResultItemType[] = snapshot.docs.map(doc => ({ ...(doc.data() as T), id: doc.id }));
         setData(results);
         setError(null);
         setIsLoading(false);
       },
       (err: FirestoreError) => {
+        // CRITICAL FIX: Only update state if component is still mounted
+        if (!isMountedRef.current) return;
+        
         const isCollectionGroupQuery = (memoizedQuery as any)._query?.collectionId;
         const pathForError = isCollectionGroupQuery
           ? `Collection Group: ${(memoizedQuery as any)._query.collectionId}`
@@ -101,7 +118,11 @@ export function useCollection<T = any>(
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      // CRITICAL FIX: Mark as unmounted before unsubscribing
+      isMountedRef.current = false;
+      unsubscribe();
+    };
   }, [memoizedQuery]);
 
   return { data, isLoading, error };

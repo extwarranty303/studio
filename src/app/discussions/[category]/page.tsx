@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -17,42 +16,35 @@ import { cn } from '@/lib/utils';
 import { Footer } from '@/components/app/footer';
 import { categoryDetails, defaultCategory } from '@/lib/categories';
 
-/**
- * @fileoverview This page displays a list of discussion posts within a specific category.
- *
- * It fetches all posts from the `/discussions` collection that match the category slug
- * from the URL and displays them in a chronological list. It handles loading and error states,
- * and visually distinguishes between read and unread posts using localStorage.
- */
-
 interface DiscussionPost {
   id: string;
   title: string;
   content: string;
-
   username: string;
   userId: string;
   createdAt: string; 
   category: string;
 }
 
-/**
- * The main component for displaying posts within a category.
- * It fetches and renders discussion posts filtered by the category from the URL.
- *
- * @returns {React.ReactElement} The rendered category posts page.
- */
 export default function CategoryPage() {
   const { firestore } = useFirebase();
   const router = useRouter();
   const params = useParams();
-  const category = params.category as string;
+  
+  // CRITICAL FIX: Ensure category is a string and not undefined
+  // Handle both string and string array from params
+  const rawCategory = params.category;
+  const category = typeof rawCategory === 'string' 
+    ? rawCategory 
+    : Array.isArray(rawCategory) 
+    ? rawCategory[0] 
+    : '';
+  
   const [readPosts, setReadPosts] = useState<Set<string>>(new Set());
 
   const currentCategory = categoryDetails[category] || defaultCategory;
   const Icon = currentCategory.icon;
 
-  // Load read posts from localStorage on component mount
   useEffect(() => {
     try {
         const storedReadPosts = localStorage.getItem('readPosts');
@@ -64,9 +56,13 @@ export default function CategoryPage() {
     }
   }, []);
 
-  // Memoized query to fetch discussion posts for the specific category.
+  // CRITICAL FIX: Only create query when both firestore AND category are valid
   const discussionsQuery = useMemoFirebase(() => {
-    if (!firestore || !category) return null;
+    // Return null if firestore is not ready OR category is empty/invalid
+    if (!firestore || !category || category === '') {
+      return null;
+    }
+    
     return query(
       collection(firestore, 'discussions'),
       where('category', '==', category),
@@ -76,7 +72,8 @@ export default function CategoryPage() {
 
   const { data: posts, isLoading, error } = useCollection<DiscussionPost>(discussionsQuery);
 
-  if (isLoading) {
+  // CRITICAL FIX: Show loading while params are being resolved
+  if (!category || isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -125,7 +122,7 @@ export default function CategoryPage() {
                   key={post.id} 
                   className={cn(
                     "glassmorphism hover:border-primary/50 transition-all duration-200",
-                    readPosts.has(post.id) && "opacity-60 hover:opacity-100" // Dim read posts
+                    readPosts.has(post.id) && "opacity-60 hover:opacity-100"
                   )}
                 >
                    <Link href={`/discussions/post/${post.id}`} className="block">

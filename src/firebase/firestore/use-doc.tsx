@@ -1,6 +1,5 @@
-
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { DocumentReference, onSnapshot, FirestoreError } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -40,13 +39,21 @@ export function useDoc<T = any>(
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
+  
+  // CRITICAL FIX: Use ref to track mount state
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    // Reset mounted state
+    isMountedRef.current = true;
+
     // If the doc ref is not ready, do nothing and wait.
     if (!memoizedDocRef) {
-      setIsLoading(false);
-      setData(null);
-      setError(null);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+        setData(null);
+        setError(null);
+      }
       return;
     }
 
@@ -55,17 +62,24 @@ export function useDoc<T = any>(
       const pathError = new Error(
         `Invalid document reference: path contains undefined segment (${memoizedDocRef.path})`
       );
-      setError(pathError);
-      setIsLoading(false);
-      setData(null);
+      if (isMountedRef.current) {
+        setError(pathError);
+        setIsLoading(false);
+        setData(null);
+      }
       return;
     }
 
-    setIsLoading(true);
+    if (isMountedRef.current) {
+      setIsLoading(true);
+    }
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
       (snapshot) => {
+        // CRITICAL FIX: Only update state if component is still mounted
+        if (!isMountedRef.current) return;
+        
         if (snapshot.exists()) {
           setData({ id: snapshot.id, ...snapshot.data() } as WithId<T>);
         } else {
@@ -75,6 +89,9 @@ export function useDoc<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
+        // CRITICAL FIX: Only update state if component is still mounted
+        if (!isMountedRef.current) return;
+        
         const contextualError = new FirestorePermissionError({
           operation: 'get',
           path: memoizedDocRef.path,
@@ -88,7 +105,11 @@ export function useDoc<T = any>(
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      // CRITICAL FIX: Mark as unmounted before unsubscribing
+      isMountedRef.current = false;
+      unsubscribe();
+    };
   }, [memoizedDocRef]);
 
   return { data, isLoading, error };
