@@ -198,5 +198,3 @@ export function ReplyCard({ reply, postId, onReplyPosted }: { reply: NestedReply
     </div>
   );
 }
-
-    

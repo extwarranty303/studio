@@ -36,5 +36,3 @@ This document outlines new issues, potential improvements, and security consider
 *   **Files:** `src/app/admin/page.tsx`, `src/app/discussions/[category]/page.tsx`, etc.
 *   **Description:** Currently, all data lists (users in admin, posts in a category, etc.) fetch all documents at once using `useCollection`. This will not scale well. With thousands of users or posts, these pages will become very slow and expensive.
 *   **Recommendation:** Refactor all `useCollection` calls on lists to use Firestore's query cursors for pagination. Implement a "Load More" button that uses the `startAfter()` function in a new query to fetch the next batch of documents. This is a standard and necessary practice for scalable Firestore applications.
-
-    
