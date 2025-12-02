@@ -188,9 +188,13 @@ export default function PostPage() {
     } else {
         setDocumentNonBlocking(bookmarkRef, { postId: post.id, userId: user.uid, createdAt: new Date().toISOString() });
         // Award points to the original poster for having their content bookmarked.
-        runTransaction(firestore, async (t) => t.update(doc(firestore, 'users', post.userId), { points: increment(5) }))
-            .then(() => toast({ title: 'Post bookmarked!', description: "The author has been awarded 5 points." }))
-            .catch(() => toast({ variant: "destructive", title: 'Error', description: "Could not award points." }));
+        if (post.userId !== user.uid) { // Prevent users from getting points for bookmarking their own posts
+          runTransaction(firestore, async (t) => t.update(doc(firestore, 'users', post.userId), { points: increment(5) }))
+              .then(() => toast({ title: 'Post bookmarked!', description: "The author has been awarded 5 points." }))
+              .catch(() => toast({ title: "Post bookmarked!" })); // Still show success even if points fail
+        } else {
+            toast({ title: "Post bookmarked!" });
+        }
     }
   };
 
@@ -397,6 +401,12 @@ export default function PostPage() {
                   ) : (
                       <p className="text-center text-muted-foreground py-8">No replies yet. Be the first to comment!</p>
                   )}
+
+                  {/* Root reply form */}
+                  <div className="pt-4">
+                     <h4 className="font-semibold text-md mb-2">Leave a Reply</h4>
+                     <ReplyCard reply={{id: 'root-reply-form', parentId: null, children: []} as any} postId={id} onReplyPosted={handleReplyPosted} />
+                  </div>
                 </div>
             </>
           )}

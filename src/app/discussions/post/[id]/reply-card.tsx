@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowUp, ArrowDown, MessageSquare, Loader2 } from 'lucide-react';
+import { ArrowUp, ArrowDown, MessageSquare, Loader2, User } from 'lucide-react';
 import { useFirebase, useUser, addDocumentNonBlocking } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { NestedReplyData } from './page';
@@ -37,6 +37,7 @@ interface ReplyFormProps {
   postId: string;
   onReplyPosted: (newReply: ReplyData) => void;
   onCancel: () => void;
+  isRootForm?: boolean;
 }
 
 /**
@@ -45,7 +46,7 @@ interface ReplyFormProps {
  * @param {ReplyFormProps} props - The component's props.
  * @returns {React.ReactElement} The reply form.
  */
-function ReplyForm({ parentId, postId, onReplyPosted, onCancel }: ReplyFormProps) {
+function ReplyForm({ parentId, postId, onReplyPosted, onCancel, isRootForm = false }: ReplyFormProps) {
     const { firestore } = useFirebase();
     const { user, userProfile } = useUser();
     const { toast } = useToast();
@@ -93,21 +94,30 @@ function ReplyForm({ parentId, postId, onReplyPosted, onCancel }: ReplyFormProps
         setContent(''); // Clear the form.
     };
 
+    const { photoURL, username } = userProfile || {};
+    const userInitial = username ? username.charAt(0).toUpperCase() : <User />;
+
     return (
-        <div className="space-y-2 mt-2">
-            <Textarea 
-                placeholder={`Replying to ${parentId ? 'a comment' : 'the post'}...`}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="min-h-[80px]"
-                autoFocus
-            />
-            <div className="flex justify-end gap-2">
-                 <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-                 <Button size="sm" onClick={handlePostReply} disabled={isSubmitting || !content.trim()}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Submit Reply
-                </Button>
+        <div className="flex items-start space-x-3 mt-4">
+             <Avatar className="h-8 w-8 mt-1">
+                <AvatarImage src={photoURL || undefined} alt={username} />
+                <AvatarFallback>{userInitial}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 space-y-2">
+                <Textarea 
+                    placeholder={isRootForm ? "Add to the discussion..." : `Replying...`}
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    className="min-h-[80px]"
+                    autoFocus={!isRootForm}
+                />
+                <div className="flex justify-end gap-2">
+                    {!isRootForm && <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>}
+                    <Button size="sm" onClick={handlePostReply} disabled={isSubmitting || !content.trim()}>
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Submit Reply
+                    </Button>
+                </div>
             </div>
         </div>
     );
@@ -115,8 +125,6 @@ function ReplyForm({ parentId, postId, onReplyPosted, onCancel }: ReplyFormProps
 
 /**
  * The main component for rendering a single reply card.
- * It is designed to be recursive, meaning it can render its own `children` replies,
- * creating the nested, threaded view.
  * @param {object} props - The component's props.
  * @param {NestedReplyData} props.reply - The reply data to render.
  * @param {string} props.postId - The ID of the root post.
@@ -125,6 +133,12 @@ function ReplyForm({ parentId, postId, onReplyPosted, onCancel }: ReplyFormProps
  */
 export function ReplyCard({ reply, postId, onReplyPosted }: { reply: NestedReplyData, postId: string, onReplyPosted: (newReply: ReplyData) => void }) {
   const [showReplyForm, setShowReplyForm] = useState(false);
+  
+  // Special case for the root reply form trigger, which doesn't render a full card.
+  if (reply.id === 'root-reply-form') {
+      return <ReplyForm parentId={null} postId={postId} onReplyPosted={onReplyPosted} onCancel={() => {}} isRootForm={true} />;
+  }
+
   const userInitial = reply.username ? reply.username.charAt(0).toUpperCase() : '?';
 
   // When a reply is posted in a child form, pass it up to the main page's state.
