@@ -19,7 +19,10 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import { useRouter, usePathname } from 'next/navigation';
 import { doc } from 'firebase/firestore';
 
-import { initializeFirebase, useDoc, useMemoFirebase } from '@/firebase';
+import { initializeFirebase } from '@/firebase/index';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { useMemoFirebase } from '@/firebase/use-memo-firebase';
+
 
 /**
  * Defines the complete shape of a user's profile document as stored in Firestore.
