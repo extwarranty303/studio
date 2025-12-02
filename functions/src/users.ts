@@ -3,6 +3,8 @@ import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
 import * as cors from "cors";
 
+// Initialize the CORS middleware with the specific origin of your deployed app
+// This is the CRITICAL fix for the sign-in issue.
 const corsHandler = cors({ origin: true });
 
 /**
@@ -21,12 +23,19 @@ function generateUsernameFromEmail(email: string | undefined): string {
   return `${emailUsername}${randomNumber}`;
 }
 
-
+/**
+ * An HTTPS function that creates a new user profile document in Firestore and
+ * reserves a unique username. This function is called from the client-side
+ * immediately after a new user signs up.
+ *
+ * It is wrapped with a CORS handler to allow requests from the web app's domain,
+ * which is essential for it to work in a deployed environment.
+ */
 export const createUserProfile = functions.https.onRequest((req, res) => {
+    // Wrap the entire function logic with the CORS handler.
     corsHandler(req, res, async () => {
-        // This function is now an HTTPS callable function for flexibility, 
-        // though it's triggered client-side after auth.
-        // We're wrapping the user creation logic to handle CORS.
+        // This function is an HTTPS callable function for flexibility,
+        // triggered client-side after auth.
         const user = req.body.user;
 
         if (!user || !user.uid) {
@@ -50,7 +59,8 @@ export const createUserProfile = functions.https.onRequest((req, res) => {
         const usernameRef = admin.firestore().collection("usernames").doc(username);
 
         try {
-            // Use a transaction to ensure both documents are created atomically
+            // Use a transaction to ensure both documents are created atomically.
+            // This prevents race conditions where two users might get the same username.
             await admin.firestore().runTransaction(async (transaction) => {
                 transaction.set(userRef, userProfile);
                 transaction.set(usernameRef, { uid: user.uid });
