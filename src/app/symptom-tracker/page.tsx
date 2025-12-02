@@ -533,7 +533,7 @@ export default function SymptomTrackerPage() {
                                 )}
                               </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0">
+                            <PopoverContent className="w-auto p-0 glassmorphism">
                               <Calendar
                                 mode="single"
                                 selected={field.value}

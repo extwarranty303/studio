@@ -11,7 +11,7 @@ import { ArrowRight } from 'lucide-react';
 import { useUser } from '@/firebase';
 
 /**
- * @fileoverview This is the main homepage of the Chiari Connects application.
+ * @fileoverview This is the main homepage of the ChiariConnects application.
  *
  * It serves as a welcome dashboard for logged-in users, providing quick access 
  * to the primary features of the platform via large, clickable navigation cards.

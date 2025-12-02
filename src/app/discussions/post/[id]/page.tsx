@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { doc, collection, runTransaction, increment, query, orderBy } from 'firebase/firestore';
+import { doc, collection, runTransaction, increment, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { Loader2, AlertTriangle, ArrowLeft, Bookmark, Flag, Tags, Sparkles, User } from 'lucide-react';
 import { useFirebase, useUser, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
+  DialogClose
 } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
@@ -194,7 +195,7 @@ export default function PostPage() {
     if (!user || !post || !selectedReason) return;
     setIsReporting(true);
     const reportsCollectionRef = collection(firestore, 'discussions', post.id, 'reports');
-    addDocumentNonBlocking(reportsCollectionRef, { postId: post.id, reporterId: user.uid, reason: selectedReason, createdAt: new Date().toISOString() })
+    addDocumentNonBlocking(reportsCollectionRef, { postId: post.id, reporterId: user.uid, reason: selectedReason, createdAt: serverTimestamp() })
         .then(() => toast({ title: 'Report Submitted', description: 'Thank you for helping keep the community safe.' }))
         .finally(() => setIsReporting(false));
   };
@@ -297,7 +298,9 @@ export default function PostPage() {
                                         )}
                                     </div>
                                     <DialogFooter>
-                                        <Button type="button" onClick={() => setShowSummaryDialog(false)}>Close</Button>
+                                        <DialogClose asChild>
+                                          <Button type="button">Close</Button>
+                                        </DialogClose>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
@@ -326,11 +329,15 @@ export default function PostPage() {
                                         ))}
                                     </RadioGroup>
                                     <DialogFooter>
-                                        <Button type="button" variant="secondary" onClick={() => (document.querySelector('[data-radix-dialog-trigger]') as HTMLElement)?.click()}>Cancel</Button>
-                                        <Button onClick={handleReportSubmit} disabled={isReporting || !selectedReason}>
-                                            {isReporting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                            Submit Report
-                                        </Button>
+                                        <DialogClose asChild>
+                                          <Button type="button" variant="secondary">Cancel</Button>
+                                        </DialogClose>
+                                        <DialogClose asChild>
+                                          <Button onClick={handleReportSubmit} disabled={isReporting || !selectedReason}>
+                                              {isReporting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                              Submit Report
+                                          </Button>
+                                        </DialogClose>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>

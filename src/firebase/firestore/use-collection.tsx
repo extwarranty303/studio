@@ -29,14 +29,9 @@ export interface UseCollectionResult<T> {
  * React hook to subscribe to a Firestore collection or query in real-time.
  * Handles nullable references/queries.
  * 
- *
- * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery or BAD THINGS WILL HAPPEN
- * use useMemo to memoize it per React guidence.  Also make sure that it's dependencies are stable
- * references
- *  
  * @template T Optional type for document data. Defaults to any.
- * @param {CollectionReference<DocumentData> | Query<DocumentData> | null | undefined} targetRefOrQuery -
- * The Firestore CollectionReference or Query. Waits if null/undefined.
+ * @param {CollectionReference<DocumentData> | Query<DocumentData> | null | undefined} memoizedTargetRefOrQuery -
+ * The Firestore CollectionReference or Query. It MUST be memoized using `useMemoFirebase` to prevent infinite render loops.
  * @returns {UseCollectionResult<T>} Object with data, isLoading, error.
  */
 export function useCollection<T = any>(
@@ -45,35 +40,32 @@ export function useCollection<T = any>(
   type ResultItemType = WithId<T>;
   type StateDataType = ResultItemType[] | null;
 
+  // isLoading defaults to true to handle initial loading state correctly.
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
+    // If the query/ref is not ready (e.g., waiting for a user ID), set loading to false and wait.
     if (!memoizedTargetRefOrQuery) {
-      setData(null);
       setIsLoading(false);
+      setData(null);
       setError(null);
       return;
     }
 
+    // Set loading state to true whenever a valid query is provided.
     setIsLoading(true);
-    setError(null);
     
     const unsubscribe = onSnapshot(
       memoizedTargetRefOrQuery,
       (snapshot: QuerySnapshot<DocumentData>) => {
-        const results: ResultItemType[] = [];
-        for (const doc of snapshot.docs) {
-          results.push({ ...(doc.data() as T), id: doc.id });
-        }
+        const results: ResultItemType[] = snapshot.docs.map(doc => ({ ...(doc.data() as T), id: doc.id }));
         setData(results);
         setError(null);
         setIsLoading(false);
       },
-      (error: FirestoreError) => {
-        // A collection group query is a special case, it does not have a path property.
-        // It has a _query object with a collectionId property.
+      (err: FirestoreError) => {
         const isCollectionGroupQuery = (memoizedTargetRefOrQuery as any)._query?.collectionId;
         const path = isCollectionGroupQuery
           ? `Collection Group: ${(memoizedTargetRefOrQuery as any)._query.collectionId}`
@@ -84,27 +76,21 @@ export function useCollection<T = any>(
           path,
         });
 
-        setError(contextualError)
-        setData(null)
-        setIsLoading(false)
-
-        // trigger global error propagation
+        setError(contextualError);
+        setData(null);
+        setIsLoading(false);
         errorEmitter.emit('permission-error', contextualError);
       }
     );
 
+    // Cleanup subscription on unmount.
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery]); // Re-run if the target query/reference changes.
+  }, [memoizedTargetRefOrQuery]); // Re-run effect only when the memoized query/ref object changes.
   
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
-    // This check is a safeguard that is not foolproof, especially for collectionGroup queries
-    // which lack a .path property. We will log a warning instead of throwing an error for those.
     const isStandardQuery = !!(memoizedTargetRefOrQuery as any).path;
     if (isStandardQuery) {
       throw new Error((memoizedTargetRefOrQuery as any).path + ' was not properly memoized using useMemoFirebase');
-    } else {
-      // It might be a collection group or other complex query. Warn the developer.
-      console.warn('A query was passed to useCollection without being wrapped in useMemoFirebase. This can lead to infinite render loops. Query:', memoizedTargetRefOrQuery);
     }
   }
 

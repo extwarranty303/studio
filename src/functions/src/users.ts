@@ -1,6 +1,13 @@
 'use server';
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
+import * as cors from "cors";
+
+// Initialize the CORS middleware. By default, it allows all origins,
+// but for production, it should be configured with the specific app domain.
+// The `origin: true` setting dynamically allows the origin of the request.
+const corsHandler = cors({ origin: true });
+
 
 /**
  * Generates a username from an email address.
@@ -19,38 +26,51 @@ function generateUsernameFromEmail(email: string | undefined): string {
 }
 
 /**
- * A Cloud Function triggered by Firebase Authentication when a new user is created.
- * This function is responsible for setting up the initial user profile in Firestore.
+ * An HTTPS function that creates a new user profile document in Firestore and
+ * reserves a unique username. This function is called from the client-side
+ * immediately after a new user signs up.
  *
- * It performs two critical operations in a single atomic transaction:
- * 1.  Creates a user document in `/users/{userId}` with default values.
- * 2.  Creates a document in `/usernames/{username}` to reserve the new username and link it
- *     to the user's UID. This prevents username collisions.
- *
- * @param {functions.auth.UserRecord} user - The user record created by Firebase Auth.
- * @returns {Promise<void>} A promise that resolves when the transaction is complete.
+ * It is wrapped with a CORS handler to allow requests from the web app's domain,
+ * which is essential for it to work in a deployed cloud environment.
  */
-export const createUserProfile = functions.auth.user().onCreate(async (user) => {
-  const username = generateUsernameFromEmail(user.email);
+export const createUserProfile = functions.https.onRequest((req, res) => {
+    // Wrap the entire function logic with the CORS handler.
+    corsHandler(req, res, async () => {
+        // This function is an HTTPS callable function for flexibility,
+        // triggered client-side after auth.
+        const user = req.body.user;
 
-  const userProfile = {
-    email: user.email,
-    displayName: user.displayName,
-    photoURL: user.photoURL,
-    createdAt: new Date().toISOString(),
-    hasCompletedOnboarding: false, // All users start with onboarding incomplete.
-    username: username, // Assign the generated username.
-    points: 0, // Start with zero points.
-    id: user.uid,
-  };
+        if (!user || !user.uid) {
+            res.status(400).send({ error: 'User data is required.' });
+            return;
+        }
 
-  const userRef = admin.firestore().collection("users").doc(user.uid);
-  const usernameRef = admin.firestore().collection("usernames").doc(username);
+        const username = generateUsernameFromEmail(user.email);
+        
+        const userProfile = {
+            email: user.email,
+            displayName: user.displayName,
+            photoURL: user.photoURL,
+            createdAt: new Date().toISOString(),
+            username: username,
+            points: 0,
+            id: user.uid,
+        };
 
-  // Use a transaction to ensure both the user profile and the username document
-  // are created atomically. This is crucial for maintaining data integrity.
-  await admin.firestore().runTransaction(async (transaction) => {
-    transaction.set(userRef, userProfile);
-    transaction.set(usernameRef, { uid: user.uid });
-  });
+        const userRef = admin.firestore().collection("users").doc(user.uid);
+        const usernameRef = admin.firestore().collection("usernames").doc(username);
+
+        try {
+            // Use a transaction to ensure both documents are created atomically.
+            // This prevents race conditions where two users might get the same username.
+            await admin.firestore().runTransaction(async (transaction) => {
+                transaction.set(userRef, userProfile);
+                transaction.set(usernameRef, { uid: user.uid });
+            });
+            res.status(200).send({ success: true, userId: user.uid });
+        } catch (error) {
+            console.error("Error creating user profile:", error);
+            res.status(500).send({ error: 'Failed to create user profile.' });
+        }
+    });
 });

@@ -6,4 +6,5 @@ runConfig:
   # more instances in response to increased traffic.
   maxInstances: 1
 customDomains:
-  - domainName: chiarisync.chiariconnects.com
+  - domainName: chiariconnects.com
+

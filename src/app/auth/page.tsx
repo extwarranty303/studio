@@ -10,7 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
 /**
- * @fileoverview This is the authentication page for ChiariSync.
+ * @fileoverview This is the authentication page for ChiariConnects.
  * It provides the primary sign-in interface for users.
  *
  * It supports sign-in via Google and now explicitly calls a backend function
@@ -59,7 +59,7 @@ export default function AuthPage() {
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card className="w-full max-w-md mx-4 glassmorphism">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold tracking-tight">Welcome to ChiariSync</CardTitle>
+          <CardTitle className="text-2xl font-bold tracking-tight">Welcome to ChiariConnects</CardTitle>
           <CardDescription>Sign in to your account to continue</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

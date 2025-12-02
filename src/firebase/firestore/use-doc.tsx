@@ -22,7 +22,7 @@ export interface UseDocResult<T> {
  *
  * @template T The type of the document data.
  * @param {DocumentReference<T> | null} memoizedDocRef - A memoized Firestore document reference.
- *   **CRITICAL**: This object MUST be wrapped in `useMemoFirebase` to prevent infinite re-renders. The hook will throw an error if it's not.
+ *   **CRITICAL**: This object MUST be wrapped in `useMemoFirebase` to prevent infinite re-renders.
  * @returns {UseDocResult<T>} An object containing the document data, loading state, and error.
  */
 export function useDoc<T = any>(
@@ -36,20 +36,22 @@ export function useDoc<T = any>(
     );
   }
 
+  // isLoading defaults to true to handle initial loading state correctly.
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | null>(null);
 
   useEffect(() => {
+    // If the doc ref is not ready, set loading to false and wait.
     if (!memoizedDocRef) {
-      setData(null);
       setIsLoading(false);
+      setData(null);
       setError(null);
       return;
     }
 
+    // Set loading state to true whenever a valid ref is provided.
     setIsLoading(true);
-    setError(null);
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,

@@ -38,9 +38,6 @@ import { FirestorePermissionError } from '@/firebase/errors';
  */
 export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options?: SetOptions) {
   setDoc(docRef, data, options || {}).catch(async (error) => {
-    // The `async` keyword on the catch block is critical. It ensures that the
-    // `FirestorePermissionError` is fully constructed before being emitted,
-    // as error construction itself can be an async process.
     const contextualError = new FirestorePermissionError({
       path: docRef.path,
       operation: options && 'merge' in options ? 'update' : 'create',
@@ -48,7 +45,6 @@ export function setDocumentNonBlocking(docRef: DocumentReference, data: any, opt
     });
     errorEmitter.emit('permission-error', contextualError);
   })
-  // Execution continues immediately without waiting for the database write to complete.
 }
 
 
@@ -69,7 +65,6 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any): 
         requestResourceData: data,
       });
       errorEmitter.emit('permission-error', contextualError);
-      // Ensure the promise chain rejects so callers who do choose to await can handle it.
       throw contextualError;
     });
   return promise;
@@ -128,19 +123,15 @@ export function deleteCollectionNonBlocking(collectionRef: CollectionReference):
             snapshot.docs.forEach(doc => {
                 batch.delete(doc.ref);
             });
-            // Return the promise from batch.commit() to the caller
             return batch.commit();
         })
         .catch(async (error) => {
-            // Differentiate between a read error (getDocs) and a write error (commit)
-            const isReadError = !('docs' in error); // This is a simple check; may need refinement
+            const isReadError = !('docs' in error); 
             const contextualError = new FirestorePermissionError({
                 path: collectionRef.path,
-                // If getDocs fails, it's a 'list' op. If commit fails, it's a 'delete' op.
                 operation: isReadError ? 'list' : 'delete',
             });
             errorEmitter.emit('permission-error', contextualError);
-            // We must re-throw so the caller's .catch() block can trigger if they are awaiting.
             throw error;
         });
     return promise;

@@ -7,9 +7,9 @@ import { Loader2 } from 'lucide-react';
 /**
  * @fileoverview This page is a placeholder that immediately redirects users.
  * 
- * The onboarding workflow has been removed from the application. If a user
- * ever lands on this page, this component will redirect them to the homepage
- * to prevent them from getting stuck.
+ * The multi-step onboarding workflow has been removed from the application. If a user
+ * ever lands on this page, this component will immediately redirect them to the homepage
+ * to prevent them from getting stuck on a dead page.
  */
 export default function OnboardingPage() {
   const router = useRouter();
