@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { DocumentReference, onSnapshot, FirestoreError } from 'firebase/firestore';

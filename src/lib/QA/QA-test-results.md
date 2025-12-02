@@ -1,4 +1,3 @@
-
 # Chiari Connects - Quality Assurance Test Report
 
 **Report Date:** 2024-08-01
