@@ -1,6 +1,9 @@
 'use server';
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
+import * as cors from "cors";
+
+const corsHandler = cors({ origin: true });
 
 /**
  * Generates a username from an email address.
