@@ -27,8 +27,6 @@ export const createUserProfile = functions.auth.user().onCreate(async (user) => 
     displayName: user.displayName,
     photoURL: user.photoURL,
     createdAt: new Date().toISOString(),
-    // Set onboarding to true and provide a username by default
-    hasCompletedOnboarding: true,
     username: username,
     points: 0,
   };

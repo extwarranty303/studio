@@ -23,7 +23,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
  *
  * This pattern is crucial for creating an optimistic UI. The application can update the
  * local UI state instantly, assuming the write will succeed, while the actual database
-d * operation happens in the background. If it fails, the global error listener is
+ * operation happens in the background. If it fails, the global error listener is
  * notified, which can then trigger UI updates (like showing an error toast or reverting
  * the optimistic change).
  */
