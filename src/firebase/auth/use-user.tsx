@@ -64,6 +64,8 @@ const { auth, firestore } = initializeFirebase();
 // Define paths that are publicly accessible without authentication.
 const PUBLIC_PATHS = ['/auth'];
 const ADMIN_PATHS = ['/admin'];
+const ONBOARDING_PATH = '/onboarding';
+
 
 /**
  * The primary hook for accessing user authentication and profile data.
@@ -137,8 +139,14 @@ export function useUser(): UserAuthState {
         router.push('/');
         return;
       }
+      
+      // Rule 3: If the user is on the (now legacy) onboarding page, redirect home.
+      if (pathname === ONBOARDING_PATH) {
+        router.push('/');
+        return;
+      }
 
-      // Rule 3: If a non-admin tries to access an admin page, redirect home.
+      // Rule 4: If a non-admin tries to access an admin page, redirect home.
       if (isAdminPath && !isAdmin) {
         router.push('/');
         return;

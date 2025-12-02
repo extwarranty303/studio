@@ -86,12 +86,10 @@ export function useCollection<T = any>(
   // This is a critical safeguard. If the query isn't memoized, React's re-render cycle will
   // create a new query object on every render, causing an infinite loop in the `useEffect` below.
   if (memoizedQuery && !memoizedQuery.__memo) {
-      // Check if it's a standard query with a .path property.
       const isStandardQuery = !!(memoizedQuery as any).path;
       if (isStandardQuery) {
         throw new Error(`The query for path "${(memoizedQuery as any).path}" was not wrapped in useMemoFirebase. This is required to prevent infinite re-renders.`);
       } else {
-        // It might be a collection group or other complex query. Warn the developer instead of crashing.
         console.warn('A query was passed to useCollection without being wrapped in useMemoFirebase. This can lead to infinite render loops. Query:', memoizedQuery);
       }
   }

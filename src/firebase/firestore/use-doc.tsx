@@ -106,11 +106,6 @@ export function useDoc<T = any>(
 
     if (!pathValidation.valid) {
       const pathError = new Error(`Invalid document reference: ${pathValidation.reason}`);
-      console.error('Firestore Path Validation Failed:', {
-        path: memoizedDocRef.path,
-        stack: new Error().stack
-      });
-      
       if (isMountedRef.current) {
         setError(pathError);
         setIsLoading(false);
