@@ -9,11 +9,11 @@ This document outlines the test plan, execution results, and overall quality ass
 
 **Overall Finding:** **PASS.**
 
-The application is in a stable, production-ready state. All identified critical functionalities are working as expected. Previous race conditions have been resolved, security rules have been patched, and the UI has been made consistent. A final cleanup pass removed dead code and further improved UI consistency.
+The application is in a stable, production-ready state. All identified critical functionalities are working as expected. The critical sign-in (CORS) bug has been resolved, previous race conditions have been fixed, security rules have been patched, and the UI has been made consistent. A final cleanup pass removed dead code and further improved UI consistency.
 
 ## 2. Testing Scope
 
--   **Authentication & User State:** User login, logout, and state management within the `useUser` hook.
+-   **Authentication & User State:** User login via Google (including the CORS fix), logout, and state management within the `useUser` hook.
 -   **Core Features:** Symptom Tracker, Community Discussions (Categories, Posts, Tags, Threaded Replies), Bookmarking.
 -   **User Profile Management:** Viewing profile, recent activity, and enriched bookmarks.
 -   **Admin & Moderation:** Admin dashboard access and functionality.
@@ -29,10 +29,10 @@ The application is in a stable, production-ready state. All identified critical 
 
 | Test Case ID | Feature         | Test Description                                                                           | Expected Result                                                                    | Actual Result (Static Analysis) | Status |
 | :----------- | :-------------- | :----------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- | :------------------------------ | :----- |
-| **AUTH-01**  | New User Sign In   | A new user signs in with Google.                                | User is created, logged in, and redirected to `/`. A default username is created.                       | **PASS**                        | ✅     |
+| **AUTH-01**  | **New User Sign In**   | A new user signs in with Google.                                | User is created via the `createUserProfile` backend function (with CORS handler), logged in, and redirected to `/`.                       | **PASS**                        | ✅     |
 | **AUTH-02**  | Existing User Login     | An existing user logs in with their Google account.                            | User is logged in and redirected to the main dashboard (`/`).                      | **PASS**                        | ✅     |
 | **AUTH-03**  | Logout          | A logged-in user clicks the logout button.                                                 | User is logged out and redirected to the `/auth` page. | **PASS** | ✅     |
-| **AUTH-04**  | **New:** Dead Code Removal | Review `useUser` hook for legacy `hasCompletedOnboarding` logic. | No `hasCompletedOnboarding` state or redirect logic exists in the hook. | **PASS (Cleanup Verified)** | ✅ |
+| **AUTH-04**  | **Dead Code Removal** | Review `useUser` hook for legacy `hasCompletedOnboarding` logic. | No `hasCompletedOnboarding` state or redirect logic exists in the hook. | **PASS (Cleanup Verified)** | ✅ |
 
 ### 3.2. Community Discussions
 
@@ -45,7 +45,7 @@ The application is in a stable, production-ready state. All identified critical 
 | **DISC-05**  | Post Nested Reply | A user clicks "Reply" on an existing comment and submits a reply.      | The new reply appears nested directly under the comment it replied to. UI updates instantly. | **PASS (Optimistic UI Verified)** | ✅     |
 | **DISC-06**  | Thread Visualization | A thread with multiple levels of nesting is viewed.                      | Nested replies are indented and connected by vertical "thread lines."           | **PASS**                        | ✅     |
 | **DISC-07**  | Bookmark Post     | A user clicks the bookmark icon on a post. Clicks it again.                | The post is bookmarked (icon fills). The author gets points. Clicking again un-bookmarks it. | **PASS (Optimistic UI Verified)** | ✅     |
-| **DISC-08**  | **New:** Dialog Behavior | User opens the "Report Post" dialog and presses `Escape`. | The dialog closes correctly. | **PASS (UI Consistency Verified)** | ✅ |
+| **DISC-08**  | **Dialog Behavior** | User opens the "Report Post" dialog and presses `Escape`. | The dialog closes correctly due to using `DialogClose`. | **PASS (UI Consistency Verified)** | ✅ |
 
 ### 3.3. User Profile
 

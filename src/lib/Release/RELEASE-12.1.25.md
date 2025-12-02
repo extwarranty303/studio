@@ -24,6 +24,7 @@ This is a major platform update focused on enhancing the Community Forums and im
 
 This release includes a complete overhaul of our core data-fetching and authentication logic to eliminate a class of stubborn bugs.
 
+*   **Critical Sign-in Fix**: We have resolved a critical bug that prevented new users from signing in. This was a Cross-Origin Resource Sharing (CORS) issue, and it has now been patched on our backend.
 *   **Critical Security Fix: Username Protection**
     *   We have patched a security rule oversight related to the `/usernames` collection. Our Firestore rules now properly protect this collection to ensure users can only claim and manage their own unique username, preventing potential conflicts.
 
