@@ -7,4 +7,3 @@ runConfig:
   maxInstances: 1
 customDomains:
   - domainName: chiariconnects.com
-

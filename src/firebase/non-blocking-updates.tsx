@@ -57,8 +57,8 @@ export function setDocumentNonBlocking(docRef: DocumentReference, data: any, opt
  * @returns {Promise<DocumentReference>} A promise that resolves with the reference to the newly created document.
  */
 export function addDocumentNonBlocking(colRef: CollectionReference, data: any): Promise<DocumentReference> {
-  const promise = addDoc(colRef, data)
-    .catch(async (error) => {
+  const promise = addDoc(colRef, data);
+  promise.catch(async (error) => {
       const contextualError = new FirestorePermissionError({
         path: colRef.path,
         operation: 'create',

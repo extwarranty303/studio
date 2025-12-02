@@ -3,9 +3,11 @@ import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
 import * as cors from "cors";
 
-// Initialize the CORS middleware with the specific origin of your deployed app
-// This is the CRITICAL fix for the sign-in issue.
+// Initialize the CORS middleware. By default, it allows all origins,
+// but for production, it should be configured with the specific app domain.
+// The `origin: true` setting dynamically allows the origin of the request.
 const corsHandler = cors({ origin: true });
+
 
 /**
  * Generates a username from an email address.
@@ -29,7 +31,7 @@ function generateUsernameFromEmail(email: string | undefined): string {
  * immediately after a new user signs up.
  *
  * It is wrapped with a CORS handler to allow requests from the web app's domain,
- * which is essential for it to work in a deployed environment.
+ * which is essential for it to work in a deployed cloud environment.
  */
 export const createUserProfile = functions.https.onRequest((req, res) => {
     // Wrap the entire function logic with the CORS handler.
