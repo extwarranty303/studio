@@ -5,7 +5,7 @@ import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 /**
- * @fileoverview This is the root layout for the entire Chiari Connects application.
+ * @fileoverview This is the root layout for the entire ChiariSync application.
  *
  * It wraps all pages with essential providers and global styles, ensuring a consistent
  * structure and appearance across the site.
@@ -23,10 +23,10 @@ import { FirebaseClientProvider } from '@/firebase/client-provider';
 // SEO metadata for the application, with a template for page-specific titles.
 export const metadata: Metadata = {
   title: {
-    default: 'Chiari Connects | #1 Chiari Malformation Forum & Symptom Tracker',
-    template: '%s | Chiari Connects',
+    default: 'ChiariSync | #1 Chiari Malformation Forum & Symptom Tracker',
+    template: '%s | ChiariSync',
   },
-  description: 'Join Chiari Connects, the leading online community and forum for individuals with Chiari malformation. Track your symptoms, share experiences, discuss surgery and recovery, and find support from others who understand. The #1 resource for Chiari symptom tracking and discussion.',
+  description: 'Join ChiariSync, the leading online community and forum for individuals with Chiari malformation. Track your symptoms, share experiences, discuss surgery and recovery, and find support from others who understand. The #1 resource for Chiari symptom tracking and discussion.',
   keywords: ['Chiari malformation', 'Chiari forum', 'symptom tracker', 'decompression surgery', 'syringomyelia', 'headaches', 'chronic illness support', 'patient community'],
 };
 
