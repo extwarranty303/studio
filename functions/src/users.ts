@@ -22,24 +22,43 @@ function generateUsernameFromEmail(email: string | undefined): string {
 }
 
 
-export const createUserProfile = functions.auth.user().onCreate(async (user) => {
-  const username = generateUsernameFromEmail(user.email);
-  
-  const userProfile = {
-    email: user.email,
-    displayName: user.displayName,
-    photoURL: user.photoURL,
-    createdAt: new Date().toISOString(),
-    username: username,
-    points: 0,
-  };
+export const createUserProfile = functions.https.onRequest((req, res) => {
+    corsHandler(req, res, async () => {
+        // This function is now an HTTPS callable function for flexibility, 
+        // though it's triggered client-side after auth.
+        // We're wrapping the user creation logic to handle CORS.
+        const user = req.body.user;
 
-  const userRef = admin.firestore().collection("users").doc(user.uid);
-  const usernameRef = admin.firestore().collection("usernames").doc(username);
+        if (!user || !user.uid) {
+            res.status(400).send({ error: 'User data is required.' });
+            return;
+        }
 
-  // Use a transaction to ensure both documents are created atomically
-  await admin.firestore().runTransaction(async (transaction) => {
-    transaction.set(userRef, userProfile);
-    transaction.set(usernameRef, { uid: user.uid });
-  });
+        const username = generateUsernameFromEmail(user.email);
+        
+        const userProfile = {
+            email: user.email,
+            displayName: user.displayName,
+            photoURL: user.photoURL,
+            createdAt: new Date().toISOString(),
+            username: username,
+            points: 0,
+            id: user.uid,
+        };
+
+        const userRef = admin.firestore().collection("users").doc(user.uid);
+        const usernameRef = admin.firestore().collection("usernames").doc(username);
+
+        try {
+            // Use a transaction to ensure both documents are created atomically
+            await admin.firestore().runTransaction(async (transaction) => {
+                transaction.set(userRef, userProfile);
+                transaction.set(usernameRef, { uid: user.uid });
+            });
+            res.status(200).send({ success: true, userId: user.uid });
+        } catch (error) {
+            console.error("Error creating user profile:", error);
+            res.status(500).send({ error: 'Failed to create user profile.' });
+        }
+    });
 });

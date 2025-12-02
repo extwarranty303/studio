@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useFirebase } from '@/firebase';
@@ -8,39 +7,45 @@ import { Icons } from '@/components/app/icons';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 /**
  * @fileoverview This is the authentication page for Chiari Connects.
  * It provides the primary sign-in interface for users.
  *
- * Currently, it only supports sign-in via Google's OAuth provider.
- * Upon successful authentication, it redirects the user to the application's
- * main page or to the onboarding page if it's their first time.
- *
- * It also handles potential errors during the sign-in process, displaying
- * them to the user via a toast notification.
+ * It supports sign-in via Google and now explicitly calls a backend function
+ * to create the user profile if it's a new user, which resolves CORS issues in
+ * cloud development environments.
  */
 
 export default function AuthPage() {
-  const { auth } = useFirebase();
+  const { auth, app } = useFirebase();
   const router = useRouter();
 
   /**
    * Handles the Google Sign-In process.
    * This function initiates the Firebase popup-based sign-in flow.
-   * On success, it shows a toast and navigates to the home page.
-   * On failure, it logs the error and displays a descriptive toast to the user.
+   * On success, it checks if the user is new. If so, it calls the `createUserProfile`
+   * Cloud Function to handle profile creation, then redirects.
    */
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      const additionalUserInfo = getAdditionalUserInfo(result);
+      
+      // If it's a new user, call the backend function to create their profile.
+      // This solves the CORS issue by having the server handle the creation.
+      if (additionalUserInfo?.isNewUser) {
+        const createUserProfile = httpsCallable(getFunctions(app), 'createUserProfile');
+        await createUserProfile({ user: result.user.toJSON() });
+      }
+
       toast({ title: 'Signed in successfully!', description: 'Redirecting you to the app...' });
       router.push('/');
+
     } catch (error: any) {
       console.error('Error signing in with Google: ', error);
-      // We are now going to show the user the REAL error message.
-      // This is helpful for debugging issues like account-exists-with-different-credential
       const description = error.message || 'There was a problem with your sign-in request.';
       toast({
         title: 'Uh oh! Something went wrong.',
