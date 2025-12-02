@@ -20,7 +20,6 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
-  DialogClose,
 } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
@@ -126,13 +125,6 @@ export default function PostPage() {
     return uniqueReplies.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [repliesFromHook, optimisticReplies]);
 
-  // Local optimistic state for bookmarking
-  const [isBookmarked, setIsBookmarked] = useState(!!bookmarkData);
-  
-  useEffect(() => {
-      setIsBookmarked(!!bookmarkData);
-  }, [bookmarkData]);
-
   // This is the core logic for organizing flat replies into a nested tree structure.
   const nestedReplies = useMemo(() => {
     if (!allReplies) return [];
@@ -171,14 +163,12 @@ export default function PostPage() {
   }, []);
 
   /**
-   * Toggles the bookmark status for the current post with an optimistic UI update.
+   * Toggles the bookmark status for the current post.
    */
   const handleToggleBookmark = async () => {
     if (!user || !post || !bookmarkRef) return;
 
-    // Optimistically update the UI immediately.
-    const currentlyBookmarked = isBookmarked;
-    setIsBookmarked(!currentlyBookmarked);
+    const currentlyBookmarked = !!bookmarkData;
     
     // Perform the backend operation non-blockingly.
     if (currentlyBookmarked) {
@@ -307,14 +297,12 @@ export default function PostPage() {
                                         )}
                                     </div>
                                     <DialogFooter>
-                                        <DialogClose asChild>
-                                            <Button type="button">Close</Button>
-                                        </DialogClose>
+                                        <Button type="button" onClick={() => setShowSummaryDialog(false)}>Close</Button>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
-                            <Button variant="outline" size="icon" onClick={handleToggleBookmark} aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark post'}>
-                                <Bookmark className={`h-5 w-5 transition-colors duration-200 ${isBookmarked ? 'fill-primary text-primary' : ''}`} />
+                            <Button variant="outline" size="icon" onClick={handleToggleBookmark} aria-label={bookmarkData ? 'Remove bookmark' : 'Bookmark post'}>
+                                <Bookmark className={`h-5 w-5 transition-colors duration-200 ${bookmarkData ? 'fill-primary text-primary' : ''}`} />
                             </Button>
                             <Dialog>
                                 <DialogTrigger asChild>
@@ -338,15 +326,11 @@ export default function PostPage() {
                                         ))}
                                     </RadioGroup>
                                     <DialogFooter>
-                                        <DialogClose asChild>
-                                            <Button type="button" variant="secondary">Cancel</Button>
-                                        </DialogClose>
-                                        <DialogClose asChild>
-                                            <Button onClick={handleReportSubmit} disabled={isReporting || !selectedReason}>
-                                                {isReporting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                                Submit Report
-                                            </Button>
-                                        </DialogClose>
+                                        <Button type="button" variant="secondary" onClick={() => (document.querySelector('[data-radix-dialog-trigger]') as HTMLElement)?.click()}>Cancel</Button>
+                                        <Button onClick={handleReportSubmit} disabled={isReporting || !selectedReason}>
+                                            {isReporting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                            Submit Report
+                                        </Button>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>

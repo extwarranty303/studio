@@ -32,6 +32,7 @@ export interface UserProfile {
   username: string;
   email: string;
   createdAt: string;
+  hasCompletedOnboarding: boolean;
   points?: number;
   firstName?: string;
   lastName?: string;
@@ -55,6 +56,7 @@ export interface UserAuthState {
   userError: Error | null; // Any error from the auth state hook.
   isAdmin: boolean; // True if the user has the 'admin' custom claim.
   isModerator: boolean; // True if the user has the 'moderator' custom claim.
+  hasCompletedOnboarding: boolean; // True if the user has completed the multi-step onboarding process.
   userProfile: UserProfile | null; // The user's profile data from Firestore.
 }
 
@@ -87,6 +89,7 @@ export function useUser(): UserAuthState {
   }, [user]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const hasCompletedOnboarding = userProfile?.hasCompletedOnboarding ?? false;
   
   // Effect to fetch and decode custom claims from the user's ID token.
   useEffect(() => {
@@ -140,19 +143,25 @@ export function useUser(): UserAuthState {
         return;
       }
       
-      // Rule 3: If the user is on the (now legacy) onboarding page, redirect home.
-      if (pathname === ONBOARDING_PATH) {
+      // Rule 3: If user has NOT completed onboarding and is NOT on the onboarding page, redirect there.
+      if (!hasCompletedOnboarding && pathname !== ONBOARDING_PATH) {
+        router.push(ONBOARDING_PATH);
+        return;
+      }
+      
+      // Rule 4: If user HAS completed onboarding and IS on the onboarding page, redirect home.
+      if (hasCompletedOnboarding && pathname === ONBOARDING_PATH) {
         router.push('/');
         return;
       }
 
-      // Rule 4: If a non-admin tries to access an admin page, redirect home.
+      // Rule 5: If a non-admin tries to access an admin page, redirect home.
       if (isAdminPath && !isAdmin) {
         router.push('/');
         return;
       }
     }
-  }, [user, isUserLoading, isAdmin, pathname, router]);
+  }, [user, isUserLoading, hasCompletedOnboarding, isAdmin, pathname, router]);
 
 
   // Memoize the final returned object to prevent unnecessary re-renders in consuming components.
@@ -163,8 +172,9 @@ export function useUser(): UserAuthState {
       userError: userError ?? null,
       isAdmin,
       isModerator,
+      hasCompletedOnboarding,
       userProfile: userProfile ?? null,
     }),
-    [user, isUserLoading, userError, isAdmin, isModerator, userProfile]
+    [user, isUserLoading, userError, isAdmin, isModerator, hasCompletedOnboarding, userProfile]
   );
 }

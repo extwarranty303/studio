@@ -1,9 +1,6 @@
 'use server';
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
-import * as cors from "cors";
-
-const corsHandler = cors({ origin: true });
 
 /**
  * Generates a username from an email address.
@@ -21,44 +18,39 @@ function generateUsernameFromEmail(email: string | undefined): string {
   return `${emailUsername}${randomNumber}`;
 }
 
+/**
+ * A Cloud Function triggered by Firebase Authentication when a new user is created.
+ * This function is responsible for setting up the initial user profile in Firestore.
+ *
+ * It performs two critical operations in a single atomic transaction:
+ * 1.  Creates a user document in `/users/{userId}` with default values.
+ * 2.  Creates a document in `/usernames/{username}` to reserve the new username and link it
+ *     to the user's UID. This prevents username collisions.
+ *
+ * @param {functions.auth.UserRecord} user - The user record created by Firebase Auth.
+ * @returns {Promise<void>} A promise that resolves when the transaction is complete.
+ */
+export const createUserProfile = functions.auth.user().onCreate(async (user) => {
+  const username = generateUsernameFromEmail(user.email);
 
-export const createUserProfile = functions.https.onRequest((req, res) => {
-    corsHandler(req, res, async () => {
-        // This function is now an HTTPS callable function for flexibility, 
-        // though it's triggered client-side after auth.
-        // We're wrapping the user creation logic to handle CORS.
-        const user = req.body.user;
+  const userProfile = {
+    email: user.email,
+    displayName: user.displayName,
+    photoURL: user.photoURL,
+    createdAt: new Date().toISOString(),
+    hasCompletedOnboarding: false, // All users start with onboarding incomplete.
+    username: username, // Assign the generated username.
+    points: 0, // Start with zero points.
+    id: user.uid,
+  };
 
-        if (!user || !user.uid) {
-            res.status(400).send({ error: 'User data is required.' });
-            return;
-        }
+  const userRef = admin.firestore().collection("users").doc(user.uid);
+  const usernameRef = admin.firestore().collection("usernames").doc(username);
 
-        const username = generateUsernameFromEmail(user.email);
-        
-        const userProfile = {
-            email: user.email,
-            displayName: user.displayName,
-            photoURL: user.photoURL,
-            createdAt: new Date().toISOString(),
-            username: username,
-            points: 0,
-            id: user.uid,
-        };
-
-        const userRef = admin.firestore().collection("users").doc(user.uid);
-        const usernameRef = admin.firestore().collection("usernames").doc(username);
-
-        try {
-            // Use a transaction to ensure both documents are created atomically
-            await admin.firestore().runTransaction(async (transaction) => {
-                transaction.set(userRef, userProfile);
-                transaction.set(usernameRef, { uid: user.uid });
-            });
-            res.status(200).send({ success: true, userId: user.uid });
-        } catch (error) {
-            console.error("Error creating user profile:", error);
-            res.status(500).send({ error: 'Failed to create user profile.' });
-        }
-    });
+  // Use a transaction to ensure both the user profile and the username document
+  // are created atomically. This is crucial for maintaining data integrity.
+  await admin.firestore().runTransaction(async (transaction) => {
+    transaction.set(userRef, userProfile);
+    transaction.set(usernameRef, { uid: user.uid });
+  });
 });
